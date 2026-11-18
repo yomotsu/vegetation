@@ -18,7 +18,7 @@ describe( 'demo registry', () => {
 
 		const defaultAsset = await kinds[ 0 ]!.createAsync( {} );
 
-		expect( kinds ).toHaveLength( 16 );
+		expect( kinds ).toHaveLength( 20 );
 		expect( kinds[ 0 ]!.name ).toBe( 'Broadleaf' );
 		expect( defaultAsset.data.kind ).toBe( 'broadleaf-tree' );
 		defaultAsset.dispose();
@@ -34,10 +34,13 @@ describe( 'demo registry', () => {
 		expect( bambooAsset.data.kind ).toBe( 'bamboo-tree' );
 		expect( bambooAsset.data.lods ).toHaveLength( 5 );
 		bambooAsset.dispose();
-		expect( kinds[ 6 ]!.name ).toBe( 'Rock' );
-		expect( kinds[ 6 ]!.colorParts ).toEqual( [ 'rock' ] );
-		expect( kinds[ 6 ]!.textureColors ).toEqual( { mossColor: '#7cb83a' } );
-		expect( kinds[ 6 ]!.options ).toEqual( {
+		expect( kinds[ 6 ]!.name ).toBe( 'Bamboo Shoot' );
+		expect( kinds[ 6 ]!.group ).toBe( 'Trees' );
+		expect( kinds[ 6 ]!.lodCount ).toBe( 5 );
+		expect( kinds[ 7 ]!.name ).toBe( 'Rock' );
+		expect( kinds[ 7 ]!.colorParts ).toEqual( [ 'rock' ] );
+		expect( kinds[ 7 ]!.textureColors ).toEqual( { mossColor: '#7cb83a' } );
+		expect( kinds[ 7 ]!.options ).toEqual( {
 			seed: 1,
 			size: 6.4,
 			roughness: 1.2,
@@ -46,10 +49,10 @@ describe( 'demo registry', () => {
 			closeBottom: false,
 			moss: 0,
 		} );
-		expect( kinds[ 7 ]!.name ).toBe( 'Pebbles' );
-		expect( kinds[ 7 ]!.colorParts ).toEqual( [ 'stone' ] );
-		expect( kinds[ 7 ]!.textureColors ).toEqual( { mossColor: '#7cb83a' } );
-		expect( kinds[ 7 ]!.options ).toEqual( {
+		expect( kinds[ 8 ]!.name ).toBe( 'Pebbles' );
+		expect( kinds[ 8 ]!.colorParts ).toEqual( [ 'stone' ] );
+		expect( kinds[ 8 ]!.textureColors ).toEqual( { mossColor: '#7cb83a' } );
+		expect( kinds[ 8 ]!.options ).toEqual( {
 			seed: 1,
 			count: 16,
 			spread: 1.6,
@@ -58,21 +61,23 @@ describe( 'demo registry', () => {
 			burial: 0.48,
 			moss: 0,
 		} );
-		expect( kinds[ 7 ]!.create( {} ).getColor( 'stone' ).getHex() ).toBe( 0xffffff );
-		expect( kinds[ 8 ]!.name ).toBe( 'Grass' );
-		expect( kinds[ 8 ]!.colorParts ).toEqual( [ 'blade' ] );
-		expect( kinds[ 8 ]!.colorOptions ).toEqual( { blade: 'bladeColor' } );
-		expect( kinds[ 8 ]!.defaultColors ).toEqual( { blade: '#4b942b' } );
-		expect( kinds[ 8 ]!.options ).toEqual( { seed: 1, height: 0.45 } );
-		expect( kinds[ 8 ]!.create( {} ).getColor( 'blade' ).getHex() ).toBe( 0x4b942b );
-		expect( kinds.slice( 9 ).map( ( kind ) => kind.name ) ).toEqual( [ 'Allium', 'Daisy', 'Tulip', 'Poppy', 'Bluebell', 'Calla', 'Primrose' ] );
-		expect( kinds.slice( 9 ).every( ( kind ) => kind.group === 'Flowers' ) ).toBe( true );
-		expect( kinds[ 9 ]!.flowerVariety ).toBe( 'allium' );
-		expect( kinds[ 9 ]!.colorParts ).toEqual( [ 'petal', 'stem' ] );
-		expect( kinds[ 9 ]!.colorOptions ).toEqual( { petal: 'petalColor', stem: 'stemColor' } );
-		expect( kinds[ 9 ]!.defaultColors ).toEqual( { petal: '#8b5fbf', stem: '#2f6f1e', centerColor: '#5c3d7a' } );
-		expect( kinds[ 9 ]!.textureColors ).toEqual( { centerColor: '#5c3d7a' } );
-		expect( kinds[ 9 ]!.options ).toEqual( { seed: 1, count: 6, spread: 0.29, height: 0.37 } );
+		expect( kinds[ 8 ]!.create( {} ).getColor( 'stone' ).getHex() ).toBe( 0xffffff );
+		expect( kinds[ 9 ]!.name ).toBe( 'Grass' );
+		expect( kinds[ 9 ]!.colorParts ).toEqual( [ 'blade' ] );
+		expect( kinds[ 9 ]!.colorOptions ).toEqual( { blade: 'bladeColor' } );
+		expect( kinds[ 9 ]!.defaultColors ).toEqual( { blade: '#4b942b' } );
+		expect( kinds[ 9 ]!.options ).toEqual( { seed: 1, height: 0.45 } );
+		expect( kinds[ 9 ]!.create( {} ).getColor( 'blade' ).getHex() ).toBe( 0x4b942b );
+		expect( kinds.slice( 10, 17 ).map( ( kind ) => kind.name ) ).toEqual( [ 'Allium', 'Daisy', 'Tulip', 'Poppy', 'Bluebell', 'Calla', 'Primrose' ] );
+		expect( kinds.slice( 10, 17 ).every( ( kind ) => kind.group === 'Flowers' ) ).toBe( true );
+		expect( kinds[ 10 ]!.flowerVariety ).toBe( 'allium' );
+		expect( kinds[ 10 ]!.colorParts ).toEqual( [ 'petal', 'stem' ] );
+		expect( kinds[ 10 ]!.colorOptions ).toEqual( { petal: 'petalColor', stem: 'stemColor' } );
+		expect( kinds[ 10 ]!.defaultColors ).toEqual( { petal: '#8b5fbf', stem: '#2f6f1e', centerColor: '#5c3d7a' } );
+		expect( kinds[ 10 ]!.textureColors ).toEqual( { centerColor: '#5c3d7a' } );
+		expect( kinds[ 10 ]!.options ).toEqual( { seed: 1, count: 6, spread: 0.29, height: 0.37 } );
+		expect( kinds.slice( 17 ).map( ( kind ) => kind.name ) ).toEqual( [ 'Cabbage', 'Pumpkin', 'Carrot' ] );
+		expect( kinds.slice( 17 ).every( ( kind ) => kind.group === 'Crops' && kind.lodCount === 1 ) ).toBe( true );
 
 	} );
 

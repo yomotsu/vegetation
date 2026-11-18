@@ -687,7 +687,7 @@ function rebuildOptionFolders( gui: GUI ): void {
 function createGui(): void {
 
 	const gui = new GUI( { title: 'Vegetation', width: 285 } );
-	const kindGroupNames = [ 'Trees', 'Flowers', 'Plants', 'Rocks' ];
+	const kindGroupNames = [ 'Trees', 'Flowers', 'Plants', 'Crops', 'Rocks' ];
 	// lil-gui は selectedIndex で値を引くので、表示する optgroup と同じ順で選択肢を作る。
 	const groupedKinds = kindGroupNames.flatMap( ( groupName ) => kinds.filter( ( kind ) => kind.group === groupName ) );
 	const kindController = gui.add( state, 'kind', groupedKinds.map( ( kind ) => kind.name ) ).name( 'kind' );

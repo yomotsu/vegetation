@@ -1,5 +1,14 @@
 import { generateAllium, generateAlliumAsync, generateBluebell, generateBluebellAsync, generateCalla, generateCallaAsync, generateDaisy, generateDaisyAsync, generatePoppy, generatePoppyAsync, generatePrimrose, generatePrimroseAsync, generateTulip, generateTulipAsync, generateBroadleafTree, generateBroadleafTreeAsync, generateBush, generateBushAsync, generatePineTree, generatePineTreeAsync, generateFirTree, generateFirTreeAsync, generateWillowTree, generateWillowTreeAsync, generateBambooTree, generateBambooTreeAsync, generateBambooShoot, generateBambooShootAsync, generateGrass, generateGrassAsync, generatePebbles, generatePebblesAsync, generateRock, generateRockAsync } from '../src/index';
 import type { AlliumMeshOptions, BluebellMeshOptions, CallaMeshOptions, DaisyMeshOptions, PoppyMeshOptions, PrimroseMeshOptions, TulipMeshOptions, BroadleafTreeMeshOptions, BushMeshOptions, PineTreeMeshOptions, FirTreeMeshOptions, WillowTreeMeshOptions, BambooTreeMeshOptions, BambooShootMeshOptions, GrassMeshOptions, PebblesMeshOptions, RockMeshOptions, VegetationAsset } from '../src/index';
+import { generateCabbage, generateCabbageAsync } from '../src/three/crops/cabbage';
+import type { CabbageMeshOptions } from '../src/three/crops/cabbage';
+import { DEFAULT_CABBAGE_HEAD_COLOR, DEFAULT_CABBAGE_HEIGHT, DEFAULT_CABBAGE_LEAF_COLOR } from '../src/core/crops/cabbage';
+import { generatePumpkin, generatePumpkinAsync } from '../src/three/crops/pumpkin';
+import type { PumpkinMeshOptions } from '../src/three/crops/pumpkin';
+import { DEFAULT_PUMPKIN_FRUIT_COLOR, DEFAULT_PUMPKIN_HEIGHT, DEFAULT_PUMPKIN_LEAF_COLOR, DEFAULT_PUMPKIN_STALK_COLOR, DEFAULT_PUMPKIN_VINE_COLOR } from '../src/core/crops/pumpkin';
+import { generateCarrot, generateCarrotAsync } from '../src/three/crops/carrot';
+import type { CarrotMeshOptions } from '../src/three/crops/carrot';
+import { DEFAULT_CARROT_HEIGHT, DEFAULT_CARROT_LEAF_COLOR, DEFAULT_CARROT_ROOT_COLOR, DEFAULT_CARROT_STEM_COLOR } from '../src/core/crops/carrot';
 import { DEFAULT_BROADLEAF_TREE_BARK_COLOR, DEFAULT_BROADLEAF_TREE_HEIGHT, DEFAULT_BROADLEAF_TREE_LEAF_COLOR } from '../src/core/trees/broadleaf';
 import { DEFAULT_BUSH_BARK_COLOR, DEFAULT_BUSH_HEIGHT, DEFAULT_BUSH_LEAF_COLOR } from '../src/core/trees/bush';
 import { DEFAULT_PINE_TREE_BARK_COLOR, DEFAULT_PINE_TREE_HEIGHT, DEFAULT_PINE_TREE_LEAF_COLOR } from '../src/core/trees/pine';
@@ -246,4 +255,46 @@ export const kinds: VegetationKind[] = [
 	createFlowerKind( 'bluebell', 'Bluebell' ),
 	createFlowerKind( 'calla', 'Calla' ),
 	createFlowerKind( 'primrose', 'Primrose' ),
+	{
+		group: 'Crops',
+		name: 'Cabbage',
+		lodCount: 1,
+		create: ( opts ) => generateCabbage( opts as CabbageMeshOptions ),
+		createAsync: ( opts ) => generateCabbageAsync( opts as CabbageMeshOptions ),
+		colorParts: [ 'leaf', 'head' ],
+		colorOptions: { leaf: 'leafColor', head: 'headColor' },
+		defaultColors: { leaf: toColorHex( DEFAULT_CABBAGE_LEAF_COLOR ), head: toColorHex( DEFAULT_CABBAGE_HEAD_COLOR ) },
+		options: { seed: 1, height: DEFAULT_CABBAGE_HEIGHT },
+	},
+	{
+		group: 'Crops',
+		name: 'Pumpkin',
+		lodCount: 1,
+		create: ( opts ) => generatePumpkin( opts as PumpkinMeshOptions ),
+		createAsync: ( opts ) => generatePumpkinAsync( opts as PumpkinMeshOptions ),
+		colorParts: [ 'fruit', 'stalk', 'vine', 'leaf' ],
+		colorOptions: { fruit: 'fruitColor', stalk: 'stalkColor', vine: 'vineColor', leaf: 'leafColor' },
+		defaultColors: {
+			fruit: toColorHex( DEFAULT_PUMPKIN_FRUIT_COLOR ),
+			stalk: toColorHex( DEFAULT_PUMPKIN_STALK_COLOR ),
+			vine: toColorHex( DEFAULT_PUMPKIN_VINE_COLOR ),
+			leaf: toColorHex( DEFAULT_PUMPKIN_LEAF_COLOR ),
+		},
+		options: { seed: 1, height: DEFAULT_PUMPKIN_HEIGHT },
+	},
+	{
+		group: 'Crops',
+		name: 'Carrot',
+		lodCount: 1,
+		create: ( opts ) => generateCarrot( opts as CarrotMeshOptions ),
+		createAsync: ( opts ) => generateCarrotAsync( opts as CarrotMeshOptions ),
+		colorParts: [ 'root', 'stem', 'leaf' ],
+		colorOptions: { root: 'rootColor', stem: 'stemColor', leaf: 'leafColor' },
+		defaultColors: {
+			root: toColorHex( DEFAULT_CARROT_ROOT_COLOR ),
+			stem: toColorHex( DEFAULT_CARROT_STEM_COLOR ),
+			leaf: toColorHex( DEFAULT_CARROT_LEAF_COLOR ),
+		},
+		options: { seed: 1, height: DEFAULT_CARROT_HEIGHT },
+	},
 ];

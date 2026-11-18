@@ -34,7 +34,7 @@ function createWorkerGenerator<Options>(
 
 }
 
-const generatorLoaders: Record<VegetationWorkerKind, () => Promise<WorkerGenerator>> = {
+const generatorLoaders: Partial<Record<VegetationWorkerKind, () => Promise<WorkerGenerator>>> = {
 	'broadleaf-tree': async () => {
 		const generator = await import( '../core/trees/broadleaf' );
 		return createWorkerGenerator<BroadleafTreeOptions>( generator.generateBroadleafTreeData, generator.normalizeBroadleafTreeGenerationOptions );
@@ -94,7 +94,9 @@ export async function handleVegetationWorkerMessage( request: VegetationWorkerRe
 
 		}
 
-		const generator = await generatorLoaders[ request.kind ]();
+		const loadGenerator = generatorLoaders[ request.kind ];
+		if ( loadGenerator === undefined ) throw new RangeError( `Unsupported vegetation kind: ${ request.kind }` );
+		const generator = await loadGenerator();
 		const normalized = generator.normalize( request.options, request.colors );
 		const data = generator.generate( normalized.options );
 		return { id: request.id, task: 'generate', prepared: prepareVegetationAsset( data, normalized.colors, request.impostorSize ) };

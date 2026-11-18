@@ -93,6 +93,9 @@ export async function generateVegetationAssetAsync<Options extends Pick<Vegetati
 	generate: ( options: Options ) => VegetationAsset,
 ): Promise<VegetationAsset> {
 
+	// crops の Worker 登録は第 2 段階で行うため、今はメインスレッドで生成する。
+	if ( kind === 'cabbage' || kind === 'pumpkin' || kind === 'carrot' ) return Promise.resolve().then( () => generate( options ) );
+
 	if ( typeof Worker === 'undefined' ) return Promise.resolve().then( () => generate( options ) );
 
 	const normalized = normalize( options );
