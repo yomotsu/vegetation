@@ -16,8 +16,8 @@ export const DEFAULT_FLOWERS_STEM_COLOR = 0x2f6f1e;
 // allium の既定は紫（ギガンチウムなどの赤みの紫）。芯は濃い紫。
 export const DEFAULT_ALLIUM_PETAL_COLOR = 0x8b5fbf;
 export const DEFAULT_ALLIUM_CENTER_COLOR = 0x5c3d7a;
-export const DEFAULT_DAISY_PETAL_COLOR = 0xd2600c;
-export const DEFAULT_DAISY_CENTER_COLOR = 0x8a7414;
+export const DEFAULT_DAISY_PETAL_COLOR = 0xf1efe8;
+export const DEFAULT_DAISY_CENTER_COLOR = 0xc99d2b;
 export const DEFAULT_FLOWERS_COUNT = 6;
 export const DEFAULT_TULIP_PETAL_COLOR = 0xd8322a;
 export const DEFAULT_TULIP_CENTER_COLOR = 0x000000;
@@ -326,7 +326,7 @@ function buildFlowersPart( variety: FlowersVariety, lod: number, plants: FlowerP
 			const u0 = placement.variant * 0.5;
 			const u1 = u0 + 0.5;
 			// 茎は参考と同じく約 9 mm。daisy のカードは左右の葉（約 6 cm）が収まる幅にする。
-			const stemWidth = variety === 'daisy' ? 0.15 : 0.03;
+			const stemWidth = variety === 'daisy' ? 0.08 : 0.03;
 			if ( variety === 'daisy' && lod === 0 ) {
 				addVerticalCard( builder, placement, stemWidth, 0, placement.height, placement.yaw, 4, u0, u1 );
 				addVerticalCard( builder, placement, stemWidth, 0, placement.height, placement.yaw + placement.crossAngle, 4, ( 1 - placement.variant ) * 0.5, ( 1 - placement.variant ) * 0.5 + 0.5 );

@@ -179,16 +179,16 @@ function flowerTextureShape( variety: 'allium' | 'daisy', seed: number ): Flower
 		}
 	}
 	else {
-		// 参考の花: 幅広の花びら 11 枚、花芯は直径の約 1/4。
+		// オックスアイデイジー: 細い舌状花を重ね、花芯は直径の約 1/4。
 		// 花びらは根元が暗く先が明るい。縁と中央の筋を少し暗くする。
-		const petals = 11;
+		const petals = 20;
 		const outerRadius = 55;
 		const discRadius = 14;
 		const rotation = random.next() * Math.PI * 2;
 		for ( let index = 0; index < petals; index ++ ) {
-			const angle = rotation + index / petals * Math.PI * 2 + random.range( - 0.06, 0.06 );
-			const length = outerRadius * random.range( 0.88, 1 );
-			const halfWidth = length * random.range( 0.15, 0.18 );
+			const angle = rotation + index / petals * Math.PI * 2 + random.range( - 0.035, 0.035 );
+			const length = outerRadius * random.range( 0.9, 1 );
+			const halfWidth = length * random.range( 0.085, 0.105 );
 			const tone = random.range( 0.9, 1.04 );
 			rasterPetal( shape, center, center, angle, discRadius * 0.6, length, halfWidth, ( along, across ) => {
 				const groove = across < 0.18 ? 0.07 * ( 1 - along ) : 0;
@@ -213,8 +213,8 @@ function stemTextureShape( variety: 'allium' | 'daisy', seed: number ): FlowerTe
 	const shape = shapeBuffer( width, height );
 	const random = createRandom( seed + 113 );
 	const variantWidth = width * 0.5;
-	// 茎のカード幅（allium 0.03 m / daisy 0.15 m）に対して、太さ約 9 mm になる半幅。
-	const stemHalfWidth = variety === 'daisy' ? 2 : 9.5;
+	// 茎のカード幅（allium 0.03 m / daisy 0.08 m）に対して、太さ約 9 mm になる半幅。
+	const stemHalfWidth = variety === 'daisy' ? 3.5 : 9.5;
 	// 参考 Flowers02 の葉の高さ（下から）。茎ごとに左右 1 対ずつ 2 段。
 	const leafLevels = [ [ 46, 156 ], [ 101, 216 ] ];
 
@@ -254,7 +254,8 @@ function stemTextureShape( variety: 'allium' | 'daisy', seed: number ): FlowerTe
 						const tangentLength = Math.hypot( tangentX, tangentY );
 						const normalX = - tangentY / tangentLength;
 						const normalY = tangentX / tangentLength;
-						const leafWidth = leafHalfWidth * Math.sin( Math.PI * Math.min( 1, progress * 1.15 ) ) ** 0.7;
+						const teeth = 0.9 + 0.1 * Math.cos( progress * Math.PI * 10 );
+						const leafWidth = leafHalfWidth * teeth * Math.sin( Math.PI * Math.min( 1, progress * 1.15 ) ) ** 0.7;
 						upper.push( [ leafX + normalX * leafWidth, leafY + normalY * leafWidth ] );
 						lower.push( [ leafX - normalX * leafWidth, leafY - normalY * leafWidth ] );
 					}
