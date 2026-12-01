@@ -75,10 +75,12 @@ interface BambooCulmSection {
 	nodeRing?: true;
 }
 
+// 葉の量（葉の房のカードの枚数）は全 LOD で 0.8 倍に間引く（2026-11-21 ユーザー指示）。
+const bambooLeafAmount = 0.8;
 const bambooLodDetails: readonly BambooMeshDetail[] = [
-	{ culmSides: 6, branchSides: 3, sprayRatio: 1, keepAlternatingSecondary: false },
-	{ culmSides: 6, branchSides: 3, sprayRatio: 0.72, keepAlternatingSecondary: false },
-	{ culmSides: 5, branchSides: 3, sprayRatio: 0.46, keepAlternatingSecondary: true },
+	{ culmSides: 6, branchSides: 3, sprayRatio: bambooLeafAmount, keepAlternatingSecondary: false },
+	{ culmSides: 6, branchSides: 3, sprayRatio: 0.72 * bambooLeafAmount, keepAlternatingSecondary: false },
+	{ culmSides: 5, branchSides: 3, sprayRatio: 0.46 * bambooLeafAmount, keepAlternatingSecondary: true },
 ];
 
 interface BambooCardAttachment {

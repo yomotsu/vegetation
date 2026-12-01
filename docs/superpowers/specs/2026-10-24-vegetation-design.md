@@ -343,6 +343,7 @@ const instanced = new THREE.InstancedMesh( geometries[ 2 ], material, 5000 );
 - 稈断面は6角、根元は地表付近で最大約12%太くなり、高さの約10%で基準半径へ戻る。上半分約4 mにわたり徐々に細まり、尖った頂端へ収束する。元の節列は約0.43〜0.56 m間隔のまま保ち、下部約44%を裸幹とする。節profileは1 axial ring/節で、節間に等間隔profileを追加しない。節頂点だけ淡いlime tintで明るくし、通常の稈頂点にはshadeに対して均一なRGB `[1.9, 1.9, 0.88]` を乗算して明るい緑にする。32×128の反復bark textureは白い節間、淡いlime中心、細い暗olive縁を持つ。物理的な節より下側の縁は白へ約15%寄せて少し明るくし、グラデーション強度は保つ。上側の縁は白へ約55%寄せ、internode中央までより長く緩やかに明るくする。node中心pixelは両側で同じ色にし、texture wrapの継ぎ目も白で合わせる。texture色はV方向だけで変化させ、ground、basal flare、leader sections のV UVは実際のnode ringをanchorに連続補間・外挿し、非node位置でbandパターンをリセットしない。
 - LOD1は節・幹・枝対の骨格を保ち、spray数をLOD0の約71%に減らす。LOD2は稈profileを5角相当にし、二次枝を交互に間引いてspray数を減らす。LOD3は共有6面縦板＋水平板、LOD4はカメラ向き縦板＋水平板のstylized impostorをLOD0から焼く。デモではLOD selectorとcompare表示を有効にする。
 - seed 1 / 高さ8 m の頂点数・三角数は LOD0 735/599（bark 287/375、leaf 448/224、112 cards）、LOD1 603/533（bark 287/375、leaf 316/158、79 cards）、LOD2 412/392（bark 232/302、leaf 180/90、45 cards）、LOD3 28/14、LOD4 8/4。LOD0は頂点数900未満を保つ。
+- 2026-11-21: 葉の量（葉房カードの枚数）を全 LOD で 0.8 倍に間引いた（`bambooLeafAmount`、ユーザー指示）。LOD1/2 の比率はその上に掛ける
 
 ### Bamboo Shoot（2026-11-02、LOD0〜4 implementation）
 
