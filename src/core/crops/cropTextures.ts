@@ -1,4 +1,5 @@
 import { createRandom } from '../random';
+import { hexToLinear, linearToSrgbByte } from '../color';
 import type { TextureData } from '../types';
 
 const CROP_LEAF_TEXTURE_SIZE = 256;
@@ -34,6 +35,12 @@ function makeTexture( data: Uint8Array ): TextureData {
 
 }
 
+function makeCarrotRootTexture( data: Uint8Array ): TextureData {
+
+	return { ...makeTexture( data ), wrapS: 'repeat', wrapT: 'clamp' };
+
+}
+
 function fraction( value: number ): number {
 
 	return value - Math.floor( value );
@@ -43,6 +50,39 @@ function fraction( value: number ): number {
 function wrapSigned( value: number ): number {
 
 	return value - Math.floor( value + 0.5 );
+
+}
+
+function createWrappedNoiseGrid( random: ReturnType<typeof createRandom>, columns: number, rows: number ): Float32Array {
+
+	const values = new Float32Array( columns * ( rows + 1 ) );
+	for ( let index = 0; index < values.length; index ++ ) values[ index ] = random.next();
+	return values;
+
+}
+
+function sampleWrappedNoise( values: Float32Array, columns: number, rows: number, u: number, v: number ): number {
+
+	const wrappedU = ( u - Math.floor( u ) ) * columns;
+	const x0 = Math.floor( wrappedU );
+	const x1 = ( x0 + 1 ) % columns;
+	const tx = wrappedU - x0;
+	const vertical = clamp( v, 0, 1 ) * rows;
+	const y0 = Math.min( rows - 1, Math.floor( vertical ) );
+	const y1 = y0 + 1;
+	const ty = vertical - y0;
+	const smoothX = tx * tx * ( 3 - 2 * tx );
+	const smoothY = ty * ty * ( 3 - 2 * ty );
+	const top = values[ y0 * columns + x0 ]! + ( values[ y0 * columns + x1 ]! - values[ y0 * columns + x0 ]! ) * smoothX;
+	const bottom = values[ y1 * columns + x0 ]! + ( values[ y1 * columns + x1 ]! - values[ y1 * columns + x0 ]! ) * smoothX;
+	return top + ( bottom - top ) * smoothY;
+
+}
+
+function srgbByteToLinear( value: number ): number {
+
+	const normalized = value / 255;
+	return normalized <= 0.04045 ? normalized / 12.92 : ( ( normalized + 0.055 ) / 1.055 ) ** 2.4;
 
 }
 
@@ -83,115 +123,116 @@ function curvedVeinTipFade( y: number, startY: number, endY: number ): number {
 
 export function createCabbageLeafTextures( seed: number ): { color: TextureData } {
 
+	// 実物のキャベツの外葉: 丸く幅広で縁が波打ち、付け根は太く白っぽい主脈。側脈は主脈から弧を描いて縁へ向かい、途中で二股に分かれる。
+	// 塗りは明暗 2〜3 段のなめらかなグラデーション（stylized）。v = 0 が付け根、v = 1 が葉先。
 	const random = createRandom( seed * 37 + 11 );
 	const phase = random.range( 0, Math.PI * 2 );
+	const size = CROP_LEAF_TEXTURE_SIZE;
 	const data = createLayer();
-	const getCenterU = ( progress: number ): number => 0.5 + 0.012 * Math.sin( progress * Math.PI * 2 + phase );
+	const baseY = 0.05;
+	const tipY = 0.955;
+	const getCenterU = ( progress: number ): number => 0.5 + 0.01 * Math.sin( progress * Math.PI * 2 + phase );
 	const getHalfWidth = ( progress: number ): number => {
 
-		const leafProgress = 0.045 + progress * 0.955;
-		const roundedFan = Math.pow( Math.max( 0, Math.sin( Math.PI * leafProgress ) ), 0.72 );
-		const baseTaper = 0.16 + 0.84 * smoothstep( 0, 0.24, progress );
-		const broadWaves = 1 + 0.085 * Math.sin( Math.PI * 2 * ( progress * 3.5 ) + phase ) + 0.018 * Math.sin( Math.PI * 2 * ( progress * 10 ) - phase );
-		return 0.44 * roundedFan * baseTaper * broadWaves;
+		// 付け根は細い葉柄、半分より上で最も広く、葉先は丸い。縁は大小 2 つの波で波打つ。
+		const lower = 0.06 + 0.4 * Math.pow( smoothstep( 0, 0.45, progress ), 0.6 );
+		const upper = 0.46 * Math.sqrt( Math.max( 0, 1 - Math.pow( ( progress - 0.45 ) / 0.55, 2 ) ) );
+		const width = progress < 0.45 ? lower : upper;
+		const ruffle = 1 + 0.04 * Math.sin( progress * 23 + phase ) + 0.022 * Math.sin( progress * 51 - phase * 2 );
+		return width * ruffle;
 
 	};
-	type Vein = { startY: number; endY: number; startU: number; controlX: number; endX: number; side: number };
-	const mainVeins: Vein[] = [];
+	// 葉脈の明るさを別の層に筆で描き、あとで面の色に足す。
+	const veinLayer = new Float32Array( size * size );
+	const paintVein = ( points: [ number, number ][], startWidth: number, endWidth: number, strength: number ): void => {
 
+		for ( let index = 0; index + 1 < points.length; index ++ ) {
+
+			const [ x0, y0 ] = points[ index ]!;
+			const [ x1, y1 ] = points[ index + 1 ]!;
+			const t = ( index + 0.5 ) / ( points.length - 1 );
+			const width = ( startWidth + ( endWidth - startWidth ) * t ) * size;
+			const fade = strength * ( 1 - 0.6 * t );
+			const minimumX = Math.max( 1, Math.floor( Math.min( x0, x1 ) * size - width - 2 ) );
+			const maximumX = Math.min( size - 2, Math.ceil( Math.max( x0, x1 ) * size + width + 2 ) );
+			const minimumY = Math.max( 1, Math.floor( Math.min( y0, y1 ) * size - width - 2 ) );
+			const maximumY = Math.min( size - 2, Math.ceil( Math.max( y0, y1 ) * size + width + 2 ) );
+
+			for ( let y = minimumY; y <= maximumY; y ++ ) {
+				for ( let x = minimumX; x <= maximumX; x ++ ) {
+
+					const distance = distanceToSegment( x + 0.5, y + 0.5, x0 * size, y0 * size, x1 * size, y1 * size );
+					const value = fade * ( 1 - smoothstep( width * 0.55, width + 0.8, distance ) );
+					const offset = y * size + x;
+					if ( value > veinLayer[ offset ]! ) veinLayer[ offset ] = value;
+
+				}
+			}
+
+		}
+
+	};
+	const midribAt = ( progress: number ): [ number, number ] => [ getCenterU( progress ), baseY + ( tipY - baseY ) * progress ];
+
+	// 主脈: 付け根で太く、葉先へ細くなって消える。
+	paintVein( Array.from( { length: 24 }, ( _, index ) => midribAt( index / 23 * 0.86 ) ), 0.03, 0.006, 1 );
+
+	// 側脈: 左右に 6 本ずつ。主脈から斜め上へ出て外へ弧を描き、途中で二股に分かれて縁の手前で消える。
 	for ( const side of [ - 1, 1 ] ) {
-		for ( let index = 0; index < 6; index ++ ) {
+		for ( let index = 0; index < 7; index ++ ) {
 
-			const startY = 0.12 + index * 0.11;
-			const endY = Math.min( 0.91, startY + 0.19 );
-			const startU = getCenterU( startY );
-			const centerShift = wrapSigned( getCenterU( endY ) - startU );
-			const middleY = ( startY + endY ) * 0.5;
-			mainVeins.push( {
-				startY,
-				endY,
-				startU,
-				controlX: centerShift * 0.5 + side * getHalfWidth( middleY ) * 0.3,
-				endX: centerShift + side * getHalfWidth( endY ) * 0.86,
-				side,
-			} );
+			const startProgress = 0.05 + index * 0.105 + random.range( - 0.012, 0.012 );
+			const [ startU, startV ] = midribAt( startProgress );
+			const reachProgress = Math.min( 0.95, startProgress + 0.24 );
+			const reach = getHalfWidth( reachProgress ) * random.range( 0.8, 0.88 );
+			// 上の側脈ほど葉先へ向かって立つ。
+			const rise = reach * ( 0.8 + index * 0.1 );
+			const vein: [ number, number ][] = [];
+
+			for ( let step = 0; step <= 10; step ++ ) {
+
+				const s = step / 10;
+				// 実物の側脈: 主脈から斜め上へほぼまっすぐ縁まで伸び、縁の手前でわずかに外へ寝る。
+				vein.push( [ startU + side * reach * s, startV + rise * s * ( 1.25 - 0.25 * s ) * 0.6 ] );
+
+			}
+
+			paintVein( vein, 0.012, 0.004, 0.75 );
+			// 途中から葉先側へもう 1 本分かれる。
+			const fork = vein[ 5 ]!;
+			const branch: [ number, number ][] = [];
+
+			for ( let step = 0; step <= 5; step ++ ) {
+
+				const s = step / 5;
+				branch.push( [ fork[ 0 ] + side * reach * 0.38 * s, fork[ 1 ] + rise * 0.42 * s * ( 1.4 - s * 0.4 ) ] );
+
+			}
+
+			paintVein( branch, 0.004, 0.0025, 0.35 );
 
 		}
 	}
-	const fineVeins: Vein[] = [];
 
-	for ( const vein of mainVeins ) {
+	for ( let y = 1; y < size - 1; y ++ ) {
 
-		const branchT = 0.58;
-		const inverse = 1 - branchT;
-		const branchY = vein.startY + ( vein.endY - vein.startY ) * branchT;
-		const branchOffset = 2 * inverse * branchT * vein.controlX + branchT * branchT * vein.endX;
-		const startU = fraction( vein.startU + branchOffset );
-		const endY = Math.min( 0.96, branchY + 0.06 );
-		// 細い脈は分かれ目から外・前へ伸ばす。中央へ戻る向きにすると隣の側脈と交差した。
-		const outward = vein.side * getHalfWidth( endY ) * 0.2;
-		fineVeins.push( {
-			startY: branchY,
-			endY,
-			startU,
-			controlX: outward * 0.45,
-			endX: outward,
-			side: vein.side,
-		} );
-
-	}
-
-	for ( let y = 4; y < CROP_LEAF_TEXTURE_SIZE - 4; y ++ ) {
-
-		const v = y / ( CROP_LEAF_TEXTURE_SIZE - 1 );
-		const progress = clamp( ( v - 0.045 ) / 0.91, 0, 1 );
+		const v = ( y + 0.5 ) / size;
+		const progress = ( v - baseY ) / ( tipY - baseY );
+		if ( progress < 0 || progress > 1 ) continue;
 		const halfWidth = getHalfWidth( progress );
-		if ( halfWidth <= 0 ) continue;
+		const center = getCenterU( progress );
 
-		for ( let x = 4; x < CROP_LEAF_TEXTURE_SIZE - 4; x ++ ) {
+		for ( let x = 1; x < size - 1; x ++ ) {
 
-			const u = x / ( CROP_LEAF_TEXTURE_SIZE - 1 );
-			const center = getCenterU( progress );
-			const across = ( u - center ) / halfWidth;
-			if ( Math.abs( across ) >= 1 ) continue;
+			const u = ( x + 0.5 ) / size;
+			const across = Math.abs( u - center ) / halfWidth;
+			if ( across >= 1 ) continue;
 
-			const edge = Math.abs( across );
-			const baseLight = 0.62 + 0.12 * ( 1 - smoothstep( 0.12, 0.78, progress ) );
-			const centerGlow = 0.08 * ( 1 - smoothstep( 0, 0.48, edge ) );
-			// 縁は濃い輪郭線にせず、中心から縁へゆるやかに暗くする。
-			const marginShade = 0.12 * smoothstep( 0.35, 1, edge );
-			const midribDistance = Math.abs( across ) * halfWidth;
-			const midrib = 1 - smoothstep( 0.006, 0.014, midribDistance );
-			const midribShadow = smoothstep( 0.014, 0.021, midribDistance ) * ( 1 - smoothstep( 0.024, 0.038, midribDistance ) );
-			let sideVein = 0;
-			let sideShadow = 0;
-
-			for ( const vein of mainVeins ) {
-
-				const localU = wrapSigned( u - vein.startU );
-				const distance = distanceToCurvedVein( localU, progress, vein.startY, vein.endY, vein.controlX, vein.endX );
-				const tipFade = curvedVeinTipFade( progress, vein.startY, vein.endY );
-				sideVein = Math.max( sideVein, ( 1 - smoothstep( 0.0025, 0.0065, distance ) ) * tipFade );
-				sideShadow = Math.max( sideShadow, smoothstep( 0.006, 0.011, distance ) * ( 1 - smoothstep( 0.014, 0.025, distance ) ) * tipFade );
-
-			}
-
-			let fineVein = 0;
-			let fineShadow = 0;
-
-			for ( const vein of fineVeins ) {
-
-				const localU = wrapSigned( u - vein.startU );
-				const distance = distanceToCurvedVein( localU, progress, vein.startY, vein.endY, vein.controlX, vein.endX );
-				const tipFade = curvedVeinTipFade( progress, vein.startY, vein.endY );
-				fineVein = Math.max( fineVein, ( 1 - smoothstep( 0.0018, 0.0045, distance ) ) * tipFade );
-				fineShadow = Math.max( fineShadow, smoothstep( 0.004, 0.007, distance ) * ( 1 - smoothstep( 0.01, 0.017, distance ) ) * tipFade );
-
-			}
-
-			// 白い主脈と段階の違う枝脈に、その両脇の暗い筋を重ねる。
-			const value = baseLight + centerGlow - marginShade + midrib * 0.25 + sideVein * 0.19 + fineVein * 0.1 - midribShadow * 0.13 - sideShadow * 0.1 - fineShadow * 0.06;
-			paintGray( data, x, y, value );
+			// 付け根と主脈の近くは明るく、縁と葉先へ向かってゆるやかに濃くする（輪郭線は描かない）。
+			const baseGlow = 0.12 * ( 1 - smoothstep( 0, 0.45, progress ) ) * ( 1 - smoothstep( 0, 0.7, across ) );
+			const body = 0.7 - 0.1 * smoothstep( 0.25, 1, across ) - 0.05 * smoothstep( 0.4, 1, progress );
+			const vein = veinLayer[ y * size + x ]!;
+			paintGray( data, x, y, body + baseGlow + vein * ( 0.95 - body - baseGlow ) * 0.8 );
 
 		}
 
@@ -690,5 +731,273 @@ export function createCarrotLeafTextures( seed: number ): { color: TextureData }
 	}
 
 	return { color: makeTexture( data ) };
+
+}
+
+export function createCarrotRootColorTexture( seed: number, rootColor: number ): TextureData {
+
+	return buildCarrotRootTextures( seed, rootColor, false ).color;
+
+}
+
+export function createCarrotRootTextures( seed: number, rootColor: number ): { color: TextureData; normal: TextureData } {
+
+	const textures = buildCarrotRootTextures( seed, rootColor, true );
+	return { color: textures.color, normal: textures.normal! };
+
+}
+
+function buildCarrotRootTextures( seed: number, rootColor: number, includeNormal: boolean ): { color: TextureData; normal?: TextureData } {
+
+	const random = createRandom( seed * 43 + 5 );
+	const size = CROP_LEAF_TEXTURE_SIZE;
+	const span = size - 1;
+	const tones = new Float32Array( size * size );
+	const soilCoverage = new Float32Array( size * size );
+	const grooveDepression = includeNormal ? new Float32Array( size * size ) : undefined;
+	const soilGrooves: Array<{ centerV: number; centerU: number; halfArc: number; width: number; bend: number; bendPhase: number; bendFrequency: number; strength: number }> = [];
+	const phase = random.range( 0, Math.PI * 2 );
+	const secondaryPhase = random.range( 0, Math.PI * 2 );
+
+	// 明暗と横溝はこれまでの根の地色を保ち、色だけを根色から合成する。
+	for ( let y = 0; y < size; y ++ ) {
+
+		const v = y / span;
+		const shoulderShade = 0.085 * ( 1 - smoothstep( 0, 0.14, v ) );
+		const lengthwiseShade = 0.014 * Math.sin( v * Math.PI * 2 + phase ) + 0.008 * Math.sin( v * Math.PI * 4 + secondaryPhase );
+
+		for ( let x = 0; x < span; x ++ ) {
+
+			const u = x / span;
+			const longitudinalRidges = 0.012 * Math.sin( u * Math.PI * 2 * 4 + phase ) + 0.006 * Math.sin( u * Math.PI * 2 * 9 + secondaryPhase );
+			tones[ y * size + x ] = 0.91 + lengthwiseShade + longitudinalRidges - shoulderShade;
+
+		}
+
+	}
+
+	// 皮目は円周の一部だけに途切れ、間隔と弧の位置を少しずつ変える。
+	let grooveV = 0.035;
+
+	while ( grooveV < 0.94 ) {
+
+		grooveV += random.range( 0.032, 0.056 );
+		if ( grooveV >= 0.95 ) break;
+
+		const groove = {
+			centerV: grooveV,
+			centerU: random.range( 0, 1 ),
+			halfArc: random.range( 0.13, 0.29 ),
+			width: random.range( 0.0035, 0.0065 ),
+			bend: random.range( 0.001, 0.0022 ),
+			bendPhase: random.range( 0, Math.PI * 2 ),
+			bendFrequency: random.range( 2, 5 ),
+			brightSide: random.range( 0, 1 ) < 0.5 ? - 1 : 1,
+			brightOffset: random.range( 0.0045, 0.008 ),
+			brightWidth: random.range( 0.0018, 0.0032 ),
+		};
+		const extent = groove.width * 1.5 + groove.brightOffset + groove.brightWidth * 2 + groove.bend;
+		const minimumY = Math.max( 0, Math.floor( ( groove.centerV - extent ) * span ) );
+		const maximumY = Math.min( size - 1, Math.ceil( ( groove.centerV + extent ) * span ) );
+		const grooveHash = fraction( Math.sin( groove.centerV * 127.1 + groove.centerU * 311.7 + phase * 74.7 ) * 43758.5453 );
+
+		if ( grooveHash > 0.38 ) {
+			soilGrooves.push( {
+				centerV: groove.centerV,
+				centerU: groove.centerU + Math.sin( grooveHash * 19.3 ) * groove.halfArc * 0.16,
+				halfArc: groove.halfArc * ( 0.52 + grooveHash * 0.36 ),
+				width: groove.width,
+				bend: groove.bend,
+				bendPhase: groove.bendPhase,
+				bendFrequency: groove.bendFrequency,
+				strength: 0.48 + grooveHash * 0.4,
+			} );
+		}
+
+		for ( let y = minimumY; y <= maximumY; y ++ ) {
+
+			const v = y / span;
+
+			for ( let x = 0; x < span; x ++ ) {
+
+				const u = x / span;
+				const distanceU = Math.abs( wrapSigned( u - groove.centerU ) );
+				if ( distanceU >= groove.halfArc ) continue;
+
+				const arcFade = 1 - smoothstep( groove.halfArc * 0.78, groove.halfArc, distanceU );
+				const lineV = groove.centerV + groove.bend * Math.sin( u * Math.PI * 2 * groove.bendFrequency + groove.bendPhase );
+				const signedDistanceV = v - lineV;
+				const distanceV = Math.abs( signedDistanceV );
+				const core = 1 - smoothstep( groove.width * 0.35, groove.width, distanceV );
+				const highlightDistance = Math.abs( signedDistanceV - groove.brightSide * groove.brightOffset );
+				const highlight = 1 - smoothstep( groove.brightWidth, groove.brightWidth * 2, highlightDistance );
+				const offset = y * size + x;
+				tones[ offset ] = tones[ offset ]! - core * arcFade * 0.25 + highlight * arcFade * 0.045;
+				if ( grooveDepression !== undefined ) grooveDepression[ offset ] = Math.max( grooveDepression[ offset ]!, core * arcFade );
+
+			}
+
+		}
+
+	}
+
+	// fBm の低周波で土の芯を作り、高周波と画素ノイズで縁を粒に崩す。
+	const soilRandom = createRandom( seed * 59 + 31 );
+	const noiseOctaves = [
+		{ values: createWrappedNoiseGrid( soilRandom, 8, 16 ), columns: 8, rows: 16, weight: 0.34 },
+		{ values: createWrappedNoiseGrid( soilRandom, 16, 32 ), columns: 16, rows: 32, weight: 0.26 },
+		{ values: createWrappedNoiseGrid( soilRandom, 32, 64 ), columns: 32, rows: 64, weight: 0.18 },
+		{ values: createWrappedNoiseGrid( soilRandom, 64, 128 ), columns: 64, rows: 128, weight: 0.13 },
+		{ values: createWrappedNoiseGrid( soilRandom, 128, 256 ), columns: 128, rows: 256, weight: 0.09 },
+	];
+	const rubbedNoise = createWrappedNoiseGrid( soilRandom, 18, 104 );
+	const grainField = new Float32Array( size * size );
+
+	for ( let y = 0; y < size; y ++ ) {
+
+		const v = y / span;
+		const surface = smoothstep( 0.05, 0.42, v );
+		const depth = smoothstep( 0.42, 0.92, v );
+		const threshold = 0.28 + surface * 0.1 + depth * 0.18;
+
+		for ( let x = 0; x < span; x ++ ) {
+
+			const u = x / span;
+			const offset = y * size + x;
+			let field = 0;
+
+			for ( const octave of noiseOctaves ) {
+				field += sampleWrappedNoise( octave.values, octave.columns, octave.rows, u, v ) * octave.weight;
+			}
+
+			// 横方向へ伸びたこすれ跡と、1〜2 テクセルの粒のまとまりを重ねる。
+			const rubbed = sampleWrappedNoise( rubbedNoise, 18, 104, u, v );
+			const fine = sampleWrappedNoise( noiseOctaves[ 4 ]!.values, 128, 256, u, v );
+			const pixelNoise = soilRandom.next();
+			field = field * 0.88 + rubbed * 0.12 + ( pixelNoise - 0.5 ) * 0.16;
+			const grain = fine * 0.38 + pixelNoise * 0.62;
+			grainField[ offset ] = grain;
+			soilCoverage[ offset ] = ( 1 - smoothstep( threshold - 0.08, threshold + 0.07, field ) ) * 0.82
+				+ ( 1 - smoothstep( threshold + 0.025, threshold + 0.22, field ) ) * 0.18;
+
+		}
+
+	}
+
+	// 一部の横溝に土を残し、溝の中にも粒ごとの途切れを作る。
+	for ( const groove of soilGrooves ) {
+
+		const extent = groove.width * 1.5 + groove.bend;
+		const minimumY = Math.max( 0, Math.floor( ( groove.centerV - extent ) * span ) );
+		const maximumY = Math.min( size - 1, Math.ceil( ( groove.centerV + extent ) * span ) );
+
+		for ( let y = minimumY; y <= maximumY; y ++ ) {
+
+			const v = y / span;
+
+			for ( let x = 0; x < span; x ++ ) {
+
+				const u = x / span;
+				const distanceU = Math.abs( wrapSigned( u - groove.centerU ) );
+				if ( distanceU >= groove.halfArc ) continue;
+
+				const arcFade = 1 - smoothstep( groove.halfArc * 0.76, groove.halfArc, distanceU );
+				const lineV = groove.centerV + groove.bend * Math.sin( u * Math.PI * 2 * groove.bendFrequency + groove.bendPhase );
+				const distanceV = Math.abs( v - lineV );
+				const offset = y * size + x;
+				const grooveCoverage = ( 1 - smoothstep( groove.width * 0.45, groove.width * 1.25, distanceV ) ) * arcFade * groove.strength * ( 0.58 + grainField[ offset ]! * 0.42 );
+				soilCoverage[ offset ] = Math.max( soilCoverage[ offset ]!, grooveCoverage );
+
+			}
+
+		}
+
+	}
+
+	const rootLinear = hexToLinear( rootColor );
+	const humusSoil = hexToLinear( 0x2e241b );
+	const wetSoil = hexToLinear( 0x4a3a2c );
+	const drySoil = hexToLinear( 0x7d6a55 );
+	const sandSoil = hexToLinear( 0xa8987f );
+	const data = createLayer();
+	const normal = includeNormal ? createLayer() : undefined;
+	const heightField = includeNormal ? new Float32Array( size * size ) : undefined;
+
+	for ( let y = 0; y < size; y ++ ) {
+		for ( let x = 0; x < span; x ++ ) {
+
+			const offset = y * size + x;
+			const coverage = soilCoverage[ offset ]!;
+			const grayByte = Math.round( clamp( Math.max( 0.4, tones[ offset ]! ), 0, 1 ) * 255 );
+			const grayLinear = srgbByteToLinear( grayByte );
+			const soilVariant = soilRandom.next();
+			const brightness = 0.75 + soilRandom.next() * 0.5;
+			let soil = drySoil;
+
+			if ( coverage >= 0.68 ) soil = soilVariant < 0.27 ? humusSoil : wetSoil;
+			else if ( coverage >= 0.38 && soilVariant < 0.46 ) soil = wetSoil;
+			if ( coverage >= 0.12 && soilRandom.next() < 0.007 ) soil = sandSoil;
+
+			const soilRed = clamp( soil[ 0 ] * brightness, 0, 1 );
+			const soilGreen = clamp( soil[ 1 ] * brightness, 0, 1 );
+			const soilBlue = clamp( soil[ 2 ] * brightness, 0, 1 );
+			const mixRed = rootLinear[ 0 ] * grayLinear * ( 1 - coverage ) + soilRed * coverage;
+			const mixGreen = rootLinear[ 1 ] * grayLinear * ( 1 - coverage ) + soilGreen * coverage;
+			const mixBlue = rootLinear[ 2 ] * grayLinear * ( 1 - coverage ) + soilBlue * coverage;
+			const pixelOffset = offset * 4;
+			data[ pixelOffset ] = linearToSrgbByte( mixRed );
+			data[ pixelOffset + 1 ] = linearToSrgbByte( mixGreen );
+			data[ pixelOffset + 2 ] = linearToSrgbByte( mixBlue );
+			data[ pixelOffset + 3 ] = 255;
+
+			if ( heightField !== undefined ) {
+				heightField[ offset ] = coverage * ( 0.05 + grainField[ offset ]! * 0.2 ) - grooveDepression![ offset ]! * 0.1;
+			}
+
+		}
+
+		const first = y * size * 4;
+		const last = ( y * size + size - 1 ) * 4;
+		data[ last ] = data[ first ]!;
+		data[ last + 1 ] = data[ first + 1 ]!;
+		data[ last + 2 ] = data[ first + 2 ]!;
+		data[ last + 3 ] = 255;
+
+	}
+
+	if ( normal !== undefined && heightField !== undefined ) {
+
+		const strength = 2.6;
+		for ( let y = 0; y < size; y ++ ) {
+			for ( let x = 0; x < span; x ++ ) {
+
+				const index = y * size + x;
+				const leftX = x === 0 ? span - 1 : x - 1;
+				const rightX = x === span - 1 ? 0 : x + 1;
+				const downY = Math.max( 0, y - 1 );
+				const upY = Math.min( size - 1, y + 1 );
+				const dx = ( heightField[ y * size + leftX ]! - heightField[ y * size + rightX ]! ) * strength;
+				const dy = ( heightField[ downY * size + x ]! - heightField[ upY * size + x ]! ) * strength;
+				const inverseLength = 1 / Math.sqrt( dx * dx + dy * dy + 1 );
+				const pixelOffset = index * 4;
+				normal[ pixelOffset ] = Math.round( ( dx * inverseLength * 0.5 + 0.5 ) * 255 );
+				normal[ pixelOffset + 1 ] = Math.round( ( dy * inverseLength * 0.5 + 0.5 ) * 255 );
+				normal[ pixelOffset + 2 ] = Math.round( ( inverseLength * 0.5 + 0.5 ) * 255 );
+				normal[ pixelOffset + 3 ] = 255;
+
+			}
+
+			const first = y * size * 4;
+			const last = ( y * size + size - 1 ) * 4;
+			normal[ last ] = normal[ first ]!;
+			normal[ last + 1 ] = normal[ first + 1 ]!;
+			normal[ last + 2 ] = normal[ first + 2 ]!;
+			normal[ last + 3 ] = 255;
+
+		}
+
+	}
+
+	return normal === undefined ? { color: makeCarrotRootTexture( data ) } : { color: makeCarrotRootTexture( data ), normal: makeCarrotRootTexture( normal ) };
 
 }

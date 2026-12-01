@@ -220,6 +220,11 @@ function getOptionBounds( name: string ): [ number, number, number ] {
 	if ( activeKind.group === 'Flowers' && name === 'count' ) return [ 1, 6, 1 ];
 	if ( activeKind.group === 'Flowers' && name === 'spread' ) return [ 0.1, 0.8, 0.01 ];
 	if ( activeKind.group === 'Flowers' && name === 'height' ) return activeKind.flowerVariety === 'primrose' ? [ 0.05, 0.25, 0.005 ] : [ 0.15, 0.6, 0.01 ];
+	// にんじんの葉の高さは実物で 20〜70 cm 程度。
+	if ( activeKind.name === 'Carrot' && name === 'height' ) return [ 0.2, 0.7, 0.01 ];
+	// キャベツは結球の高さ 15〜40 cm、かぼちゃは小玉から大玉までの実の高さ 12〜60 cm。
+	if ( activeKind.name === 'Cabbage' && name === 'height' ) return [ 0.15, 0.4, 0.01 ];
+	if ( activeKind.name === 'Pumpkin' && name === 'height' ) return [ 0.12, 0.6, 0.01 ];
 	if ( name === 'height' ) {
 
 		return [ 2, 14, 0.1 ];

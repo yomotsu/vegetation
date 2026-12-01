@@ -14,8 +14,9 @@ export interface CabbageOptions {
 }
 
 export const DEFAULT_CABBAGE_HEIGHT = 0.3;
-export const DEFAULT_CABBAGE_LEAF_COLOR = 0x4fae35;
-export const DEFAULT_CABBAGE_HEAD_COLOR = DEFAULT_CABBAGE_LEAF_COLOR;
+// 実物のキャベツ（畑の写真）: 外葉は白っぽい粉をふいた青緑、結球は淡い黄緑。
+export const DEFAULT_CABBAGE_LEAF_COLOR = 0x86b8a0;
+export const DEFAULT_CABBAGE_HEAD_COLOR = 0xd6eb9c;
 
 interface CabbageDetail {
 	innerLeaves: number;
@@ -29,7 +30,7 @@ interface CabbageDetail {
 }
 
 const lodDetails: CabbageDetail[] = [
-	{ innerLeaves: 6, outerLeaves: 6, innerColumns: 3, innerRows: 5, outerColumns: 4, outerRows: 4, headSegments: 12, headRows: 5 },
+	{ innerLeaves: 6, outerLeaves: 8, innerColumns: 3, innerRows: 5, outerColumns: 4, outerRows: 4, headSegments: 12, headRows: 5 },
 ];
 
 function multiplyColor( color: [ number, number, number ], factor: number ): [ number, number, number ] {
@@ -134,8 +135,9 @@ function addOuterCabbageLeaf( builder: MeshBuilder, leaf: BentLeaf, partIndex: n
 		const climbSlope = 1 - 4 * t + 3 * t * t;
 		const horizontal = Math.hypot( leaf.direction[ 0 ], leaf.direction[ 2 ] );
 		const forward = leaf.length * ( horizontal * Math.sin( angle ) + leaf.direction[ 1 ] * ( 1 - Math.cos( angle ) ) ) / leaf.curl;
-		const vertical = leaf.base[ 1 ] * ( 1 - eased ) + leaf.length * ( ( 0.12 + layerLift ) * bell * bell + 0.06 * climb );
-		const verticalSlope = - leaf.base[ 1 ] * easingSlope + leaf.length * ( ( 0.12 + layerLift ) * Math.PI * Math.sin( Math.PI * 2 * t ) + 0.06 * climbSlope );
+		// 上の段の葉は先も少し浮かせ、下の段の葉の先に重ねる（地面の近くで交差しない）。
+		const vertical = leaf.base[ 1 ] * ( 1 - eased ) + leaf.length * ( ( 0.12 + layerLift ) * bell * bell + 0.06 * climb + layerLift * 0.12 * eased );
+		const verticalSlope = - leaf.base[ 1 ] * easingSlope + leaf.length * ( ( 0.12 + layerLift ) * Math.PI * Math.sin( Math.PI * 2 * t ) + 0.06 * climbSlope + layerLift * 0.12 * easingSlope );
 		// 外葉の縁は長さ方向に 3〜4 周期うねらせる。
 		const edgeRipple = Math.sin( Math.PI * 2 * ( t * 3.5 ) + ripplePhase ) * Math.sin( Math.PI * t );
 		const edgeWave = leaf.length * 0.045 * edgeRipple;
@@ -267,7 +269,7 @@ function buildCabbageMesh( seed: number, height: number, detail: CabbageDetail )
 			const angleJitter = random.range( ring === 0 ? - 0.04 : - 0.13, ring === 0 ? 0.04 : 0.13 );
 			const angle = phase + index / count * Math.PI * 2 + ( ring === 0 ? 0 : angleJitter );
 			const outerLayer = index % 2;
-			const radial = ring === 0 ? random.range( 0.34, 0.36 ) : random.range( 0.38 + outerLayer * 0.03, 0.4 + outerLayer * 0.03 );
+			const radial = ring === 0 ? random.range( 0.34, 0.36 ) : random.range( 0.39 + outerLayer * 0.04, 0.41 + outerLayer * 0.04 );
 			const rise = ring === 0 ? random.range( 0.78, 0.87 ) : random.range( 0.69, 0.76 );
 			const baseHeight = random.range( 0.02, 0.04 );
 			const innerTwist = ring === 0 ? random.range( - 0.03, 0.03 ) : 0;
@@ -276,23 +278,24 @@ function buildCabbageMesh( seed: number, height: number, detail: CabbageDetail )
 			const direction: Vec3 = [ Math.cos( angle ) * horizontal, rise, Math.sin( angle ) * horizontal ];
 			const side: Vec3 = [ Math.sin( angle ), 0, - Math.cos( angle ) ];
 			const leaf: BentLeaf = {
-				base: [ Math.cos( angle ) * radial * height, height * ( ring === 0 ? baseHeight : 0.07 + outerLayer * 0.09 + random.range( 0, 0.003 ) ), Math.sin( angle ) * radial * height ],
+				base: [ Math.cos( angle ) * radial * height, height * ( ring === 0 ? baseHeight : 0.07 + outerLayer * 0.13 + random.range( 0, 0.003 ) ), Math.sin( angle ) * radial * height ],
 				direction,
 				side,
-				length: height * ( ring === 0 ? random.range( 0.66, 0.74 ) : random.range( 0.97, 1.04 ) ),
-				width: height * ( ring === 0 ? random.range( 0.98, 1.14 ) : random.range( 1.08, 1.14 ) ),
+				length: height * ( ring === 0 ? random.range( 0.66, 0.74 ) : random.range( 0.98, 1.06 ) + outerLayer * 0.06 ),
+				width: height * ( ring === 0 ? random.range( 0.98, 1.14 ) : random.range( 1.0, 1.06 ) ),
 				curl: ring === 0 ? random.range( - 2.4, - 1.4 ) : random.range( 1.55, 1.95 ),
-				cup: ring === 0 ? random.range( 1.1, 1.25 ) : random.range( 0.08, 0.12 ),
+				cup: ring === 0 ? random.range( 1.1, 1.25 ) : random.range( 0.3, 0.42 ),
 				edgeLight: ring === 0 ? 0.18 : 0.12,
 				columns: ring === 0 ? detail.innerColumns : detail.outerColumns,
 				rows: ring === 0 ? detail.innerRows : detail.outerRows,
 				uvRect: [ 0, 0, 1, 1 ],
-				color: ring === 0 ? [ 0.94, 1, 0.88 ] : [ 0.78, 0.86, 0.72 ],
+				// 結球を包む葉は結球に近い淡い黄緑寄り、外葉は青緑のまま。
+				color: ring === 0 ? [ 1, 1, 0.78 ] : [ 0.84, 0.92, 0.88 ],
 				normalBend: ring === 0 ? 0.55 : random.range( 0.24, 0.36 ),
 			};
 			if ( ring === 0 ) addInnerCabbageLeaf( builder, leaf, headCenter, headRadii, angle, index, leafPartIndex, innerTwist, innerVerticalSpan );
 			// 外葉は 1 枚おきに少し高く持ち上げ、隣の葉の上に重ねる（交差しない）。
-			else addOuterCabbageLeaf( builder, leaf, leafPartIndex, outerLayer * 0.08 );
+			else addOuterCabbageLeaf( builder, leaf, leafPartIndex, outerLayer * 0.2 );
 
 		}
 
@@ -307,7 +310,7 @@ export function generateCabbageData( options: CabbageOptions = {} ): VegetationD
 	const seed = options.seed ?? 1;
 	const height = options.height ?? DEFAULT_CABBAGE_HEIGHT;
 	const leafColor = options.leafColor ?? DEFAULT_CABBAGE_LEAF_COLOR;
-	const headColor = options.headColor ?? leafColor;
+	const headColor = options.headColor ?? DEFAULT_CABBAGE_HEAD_COLOR;
 
 	if ( ! Number.isFinite( height ) || height <= 0 ) {
 		throw new RangeError( 'Cabbage height must be a positive finite number' );
@@ -357,7 +360,7 @@ export function normalizeCabbageGenerationOptions(
 ): NormalizedVegetationGeneration<CabbageOptions> {
 
 	const leafColor = colors.leaf ?? options.leafColor ?? DEFAULT_CABBAGE_LEAF_COLOR;
-	const headColor = colors.head ?? options.headColor ?? leafColor;
+	const headColor = colors.head ?? options.headColor ?? DEFAULT_CABBAGE_HEAD_COLOR;
 	return {
 		options: { seed: options.seed, height: options.height ?? DEFAULT_CABBAGE_HEIGHT, leafColor, headColor },
 		colors: { leaf: leafColor, head: headColor },

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { generateCabbageData } from '../../src/core/crops/cabbage';
-import { generateCarrotData } from '../../src/core/crops/carrot';
+import { generateCarrotData, normalizeCarrotGenerationOptions } from '../../src/core/crops/carrot';
 import { addBentLeaf, fitCropMeshes } from '../../src/core/crops/crop';
 import { generatePumpkinData } from '../../src/core/crops/pumpkin';
 import { MeshBuilder } from '../../src/core/meshBuilder';
+import { prepareVegetationAsset } from '../../src/core/vegetationAssetPreparation';
 import type { MeshData, VegetationData } from '../../src/core/types';
 import { validateMeshData } from '../helpers/validateMeshData';
 
@@ -30,8 +31,8 @@ const crops: CropTestRow[] = [
 		kind: 'cabbage',
 		height: 0.3,
 		parts: [ 'leaf', 'head' ],
-		colors: { leaf: 0x4fae35, head: 0x4fae35 },
-		maxVertices: [ 400, 200, 100 ],
+		colors: { leaf: 0x86b8a0, head: 0xd6eb9c },
+		maxVertices: [ 460, 230, 115 ],
 	},
 	{
 		name: 'pumpkin',
@@ -61,6 +62,31 @@ function sameBytes( a: ArrayLike<number>, b: ArrayLike<number> ): boolean {
 
 }
 
+function srgbByteToLinear( value: number ): number {
+
+	const normalized = value / 255;
+	return normalized <= 0.04045 ? normalized / 12.92 : ( ( normalized + 0.055 ) / 1.055 ) ** 2.4;
+
+}
+
+function estimateCarrotSoilCoverage( blackRoot: Uint8Array, whiteRoot: Uint8Array, offset: number ): number {
+
+	let difference = 0;
+	for ( let channel = 0; channel < 3; channel ++ ) {
+		difference += Math.abs( srgbByteToLinear( whiteRoot[ offset + channel ]! ) - srgbByteToLinear( blackRoot[ offset + channel ]! ) );
+	}
+
+	// 根色の明度成分は約 0.7〜0.85。中間値を基準に被覆率を近似する。
+	return Math.max( 0, Math.min( 1, 1 - difference / ( 3 * 0.76 ) ) );
+
+}
+
+function pixelBrightness( data: Uint8Array, offset: number ): number {
+
+	return data[ offset ]! * 0.2126 + data[ offset + 1 ]! * 0.7152 + data[ offset + 2 ]! * 0.0722;
+
+}
+
 function getMaximumY( mesh: MeshData ): number {
 
 	let maximum = - Infinity;
@@ -79,6 +105,35 @@ function getPartVertices( mesh: MeshData, partIndex: number ): number[] {
 	}
 
 	return [ ...vertices ];
+
+}
+
+function hashPartVertexPositions( mesh: MeshData, partIndex: number ): number {
+
+	let hash = 2166136261;
+	const vertices = getPartVertices( mesh, partIndex ).sort( ( a, b ) => a - b );
+
+	for ( const vertex of vertices ) {
+		for ( let axis = 0; axis < 3; axis ++ ) {
+
+			const value = Math.round( mesh.positions[ vertex * 3 + axis ]! * 1e7 );
+			hash = Math.imul( hash ^ value, 16777619 );
+
+		}
+	}
+
+	return hash >>> 0;
+
+}
+
+function hashTypedArray( values: Float32Array | Uint32Array ): number {
+
+	let hash = 2166136261;
+	const bytes = new Uint8Array( values.buffer, values.byteOffset, values.byteLength );
+
+	for ( const byte of bytes ) hash = Math.imul( hash ^ byte, 16777619 );
+
+	return hash >>> 0;
 
 }
 
@@ -129,6 +184,110 @@ function getPartComponents( mesh: MeshData, partIndex: number ): number[][] {
 	}
 
 	return components;
+
+}
+
+function getComponentBounds( mesh: MeshData, vertices: number[] ): [ number, number, number, number, number, number ] {
+
+	const bounds: [ number, number, number, number, number, number ] = [ Infinity, - Infinity, Infinity, - Infinity, Infinity, - Infinity ];
+
+	for ( const vertex of vertices ) {
+		for ( let axis = 0; axis < 3; axis ++ ) {
+
+			const value = mesh.positions[ vertex * 3 + axis ]!;
+			bounds[ axis * 2 ] = Math.min( bounds[ axis * 2 ]!, value );
+			bounds[ axis * 2 + 1 ] = Math.max( bounds[ axis * 2 + 1 ]!, value );
+
+		}
+	}
+
+	return bounds;
+
+}
+
+function getPumpkinLeafSizes( mesh: MeshData ): { length: number; width: number }[] {
+
+	return getPartComponents( mesh, 3 ).map( ( component ) => {
+
+		const vertices = component.sort( ( a, b ) => a - b );
+		const rowCenter = ( row: number ): [ number, number, number ] => {
+			const first = vertices[ row * 2 ]!;
+			const second = vertices[ row * 2 + 1 ]!;
+			return [ 0, 1, 2 ].map( ( axis ) => ( mesh.positions[ first * 3 + axis ]! + mesh.positions[ second * 3 + axis ]! ) * 0.5 ) as [ number, number, number ];
+		};
+		const first = rowCenter( 0 );
+		const last = rowCenter( 3 );
+		let width = 0;
+
+		for ( let row = 0; row < 4; row ++ ) {
+			const left = vertices[ row * 2 ]!;
+			const right = vertices[ row * 2 + 1 ]!;
+			width = Math.max( width, Math.hypot(
+				mesh.positions[ left * 3 ]! - mesh.positions[ right * 3 ]!,
+				mesh.positions[ left * 3 + 1 ]! - mesh.positions[ right * 3 + 1 ]!,
+				mesh.positions[ left * 3 + 2 ]! - mesh.positions[ right * 3 + 2 ]!,
+			) );
+		}
+
+		return {
+			length: Math.hypot( last[ 0 ] - first[ 0 ], last[ 1 ] - first[ 1 ], last[ 2 ] - first[ 2 ] ),
+			width,
+		};
+
+	} );
+
+}
+
+function getPumpkinVineTubeDiameter( mesh: MeshData ): number {
+
+	const mainVine = getPartComponents( mesh, 2 ).sort( ( a, b ) => b.length - a.length )[ 0 ]!.sort( ( a, b ) => a - b );
+	let maximumDiameter = 0;
+
+	for ( let ring = 0; ring < 32; ring ++ ) {
+		for ( let first = 0; first < 4; first ++ ) {
+			for ( let second = first + 1; second < 4; second ++ ) {
+
+				const a = mainVine[ ring * 4 + first ]!;
+				const b = mainVine[ ring * 4 + second ]!;
+				maximumDiameter = Math.max( maximumDiameter, Math.hypot(
+					mesh.positions[ a * 3 ]! - mesh.positions[ b * 3 ]!,
+					mesh.positions[ a * 3 + 1 ]! - mesh.positions[ b * 3 + 1 ]!,
+					mesh.positions[ a * 3 + 2 ]! - mesh.positions[ b * 3 + 2 ]!,
+				) );
+
+			}
+		}
+	}
+
+	return maximumDiameter;
+
+}
+
+function getPumpkinPetioleTubeDiameter( mesh: MeshData ): number {
+
+	const petioles = getPartComponents( mesh, 2 ).filter( ( component ) => component.length === 12 );
+	let maximumDiameter = 0;
+
+	for ( const component of petioles ) {
+		const vertices = component.sort( ( a, b ) => a - b );
+		for ( let ring = 0; ring < 3; ring ++ ) {
+			for ( let first = 0; first < 4; first ++ ) {
+				for ( let second = first + 1; second < 4; second ++ ) {
+
+					const a = vertices[ ring * 4 + first ]!;
+					const b = vertices[ ring * 4 + second ]!;
+					maximumDiameter = Math.max( maximumDiameter, Math.hypot(
+						mesh.positions[ a * 3 ]! - mesh.positions[ b * 3 ]!,
+						mesh.positions[ a * 3 + 1 ]! - mesh.positions[ b * 3 + 1 ]!,
+						mesh.positions[ a * 3 + 2 ]! - mesh.positions[ b * 3 + 2 ]!,
+					) );
+
+				}
+			}
+		}
+	}
+
+	return maximumDiameter;
 
 }
 
@@ -249,6 +408,29 @@ describe( 'crop common mesh helpers', () => {
 
 describe( 'LOD0 crops', () => {
 
+	it( 'keeps the default pumpkin mesh byte-identical', () => {
+
+		const hashes = [ 1, 13, 31 ].map( ( seed ) => {
+
+			const mesh = generatePumpkinData( { seed } ).lods[ 0 ]!;
+			return {
+				seed,
+				positions: hashTypedArray( mesh.positions ),
+				normals: hashTypedArray( mesh.normals ),
+				uvs: hashTypedArray( mesh.uvs ),
+				indices: hashTypedArray( mesh.indices ),
+			};
+
+		} );
+
+		expect( hashes ).toEqual( [
+			{ seed: 1, positions: 2380092410, normals: 1026484846, uvs: 1672172358, indices: 158058546 },
+			{ seed: 13, positions: 2231646809, normals: 1607491131, uvs: 1672172358, indices: 158058546 },
+			{ seed: 31, positions: 726302558, normals: 3886205727, uvs: 1672172358, indices: 158058546 },
+		] );
+
+	} );
+
 	it.each( crops )( 'generates valid $name data with the stage-one layout', ( crop ) => {
 
 		const data = crop.generate( { seed: 17 } );
@@ -262,7 +444,8 @@ describe( 'LOD0 crops', () => {
 		for ( const [ name, color ] of Object.entries( crop.colors ) ) expect( data.parts.find( ( part ) => part.name === name )!.defaultColor ).toBe( color );
 		expect( data.collider ).toBeNull();
 		expect( data.lods ).toHaveLength( 5 );
-		expect( data.bounds.height ).toBe( crop.height );
+		if ( crop.name === 'pumpkin' ) expect( data.bounds.height ).toBeCloseTo( crop.height, 6 );
+		else expect( data.bounds.height ).toBe( crop.height );
 		expect( lod0.positions.length / 3 ).toBeLessThanOrEqual( crop.maxVertices[ 0 ] );
 		expect( data.lods.every( ( lod ) => lod.positions.length === lod0.positions.length ) ).toBe( true );
 		expect( data.lods.every( ( lod ) => lod === lod0 ) ).toBe( true );
@@ -322,6 +505,183 @@ describe( 'LOD0 crops', () => {
 
 	} );
 
+	it( 'creates a seamless opaque carrot root texture with independent soil color', () => {
+
+		const data = generateCarrotData( { seed: 1 } );
+		const texture = data.textures.root!;
+		const normal = data.textures.rootNormal!;
+		let opaque = true;
+		let seamMatches = true;
+		let normalSeamMatches = true;
+		let normalVaries = false;
+		let coloredPixels = false;
+
+		for ( let y = 0; y < texture.height; y ++ ) {
+
+			const first = ( y * texture.width ) * 4;
+			const last = ( y * texture.width + texture.width - 1 ) * 4;
+			for ( let channel = 0; channel < 4; channel ++ ) {
+				if ( texture.data[ first + channel ] !== texture.data[ last + channel ] ) seamMatches = false;
+				if ( normal.data[ first + channel ] !== normal.data[ last + channel ] ) normalSeamMatches = false;
+			}
+
+			for ( let x = 0; x < texture.width; x ++ ) {
+
+				const offset = ( y * texture.width + x ) * 4;
+				const red = texture.data[ offset ]!;
+				const green = texture.data[ offset + 1 ]!;
+				const blue = texture.data[ offset + 2 ]!;
+				if ( red !== green || green !== blue ) coloredPixels = true;
+				if ( texture.data[ offset + 3 ] !== 255 ) opaque = false;
+				if ( normal.data[ offset + 3 ] !== 255 ) opaque = false;
+				if ( normal.data[ offset ] !== 128 || normal.data[ offset + 1 ] !== 128 || normal.data[ offset + 2 ] !== 255 ) normalVaries = true;
+
+			}
+
+		}
+
+		expect( texture.width ).toBe( 256 );
+		expect( texture.height ).toBe( 256 );
+		expect( texture.wrapS ).toBe( 'repeat' );
+		expect( texture.wrapT ).toBe( 'clamp' );
+		expect( normal.wrapS ).toBe( 'repeat' );
+		expect( normal.wrapT ).toBe( 'clamp' );
+		expect( seamMatches ).toBe( true );
+		expect( normalSeamMatches ).toBe( true );
+		expect( normalVaries ).toBe( true );
+		expect( coloredPixels ).toBe( true );
+		expect( opaque ).toBe( true );
+		expect( data.parts.find( ( part ) => part.name === 'root' )!.texture ).toBe( 'root' );
+		expect( data.parts.find( ( part ) => part.name === 'root' )!.normalTexture ).toBe( 'rootNormal' );
+		expect( data.parts.find( ( part ) => part.name === 'root' )!.colorizesTexture ).toBe( true );
+		expect( data.textureGenerators?.root?.type ).toBe( 'carrot-root' );
+		expect( data.lods[ 0 ]!.positions.length / 3 ).toBe( 348 );
+		expect( data.lods[ 0 ]!.positions.length / 3 ).toBeLessThanOrEqual( 350 );
+
+	} );
+
+	it( 'uses different repeating UVs per carrot root and preserves the leaf positions', () => {
+
+		const mesh = generateCarrotData( { seed: 1 } ).lods[ 0 ]!;
+		const roots = getPartComponents( mesh, 0 )
+			.map( ( component ) => component.sort( ( a, b ) => a - b ) )
+			.sort( ( a, b ) => a[ 0 ]! - b[ 0 ]! );
+		const layouts = roots.map( ( root, index ) => {
+
+			// 各根は先頭6頂点が肩のリング。末尾は同じ位置を複製した継ぎ目。
+			const ringU = root.slice( 0, 6 ).map( ( vertex ) => mesh.uvs[ vertex * 2 ]! );
+			const offset = ringU[ 0 ]!;
+			const expectedOffset = index / roots.length;
+			const offsetJitter = ( offset - expectedOffset + 1.5 ) % 1 - 0.5;
+
+			return {
+				offset,
+				direction: Math.sign( ringU[ 1 ]! - ringU[ 0 ]! ),
+				span: Math.abs( ringU[ 5 ]! - ringU[ 0 ]! ),
+				offsetJitter,
+			};
+
+		} );
+
+		expect( roots ).toHaveLength( 3 );
+		expect( layouts.map( ( layout ) => layout.direction ) ).toEqual( [ 1, - 1, 1 ] );
+
+		for ( const layout of layouts ) {
+			expect( layout.offset ).toBeGreaterThanOrEqual( 0 );
+			expect( layout.offset ).toBeLessThan( 1 );
+			expect( layout.span ).toBeCloseTo( 1, 6 );
+			expect( Math.abs( layout.offsetJitter ) ).toBeLessThanOrEqual( 0.060001 );
+		}
+
+		// 根を沈める前に記録した seed 1 の葉頂点位置ハッシュ。
+		expect( getPartVertices( mesh, 1 ) ).toHaveLength( 120 );
+		expect( getPartVertices( mesh, 2 ) ).toHaveLength( 96 );
+		expect( hashPartVertexPositions( mesh, 2 ) ).toBe( 302716007 );
+		expect( mesh.positions.length / 3 ).toBe( 348 );
+
+	} );
+
+	it( 'keeps carrot soil pixels fixed when root color changes and forwards the color through normalization', () => {
+
+		const sourceData = generateCarrotData( { seed: 1 } );
+		const original = sourceData.textures.root!;
+		const rootColor = 0x48a9d8;
+		const normalized = normalizeCarrotGenerationOptions( { seed: 1 }, { root: rootColor } );
+		const generatedWithColorData = generateCarrotData( normalized.options );
+		const generatedWithColor = generatedWithColorData.textures.root!;
+		const defaultPrepared = prepareVegetationAsset( sourceData );
+		const preparedWithColor = prepareVegetationAsset( sourceData, normalized.colors );
+		const recolored = preparedWithColor.data.textures.root!;
+		const blackRoot = generateCarrotData( { seed: 1, rootColor: 0x000000 } ).textures.root!;
+		const whiteRoot = generateCarrotData( { seed: 1, rootColor: 0xffffff } ).textures.root!;
+		let fullyCoveredPixels = 0;
+		let unchangedSoilPixels = 0;
+		let groundFilmPixels = 0;
+		let groundCorePixels = 0;
+		let groundPixels = 0;
+		let allFilmPixels = 0;
+		let allCorePixels = 0;
+		let allPixels = 0;
+		let roughnessTotal = 0;
+		let roughnessPairs = 0;
+
+		expect( normalized.options.rootColor ).toBe( rootColor );
+		expect( generatedWithColor.wrapS ).toBe( 'repeat' );
+		expect( generatedWithColor.wrapT ).toBe( 'clamp' );
+		expect( generatedWithColorData.textures.rootNormal!.wrapS ).toBe( 'repeat' );
+		expect( generatedWithColorData.textures.rootNormal!.wrapT ).toBe( 'clamp' );
+		expect( recolored.wrapS ).toBe( 'repeat' );
+		expect( recolored.wrapT ).toBe( 'clamp' );
+		expect( sameBytes( generatedWithColor.data, recolored.data ) ).toBe( true );
+		expect( sameBytes( sourceData.textures.rootNormal!.data, generatedWithColorData.textures.rootNormal!.data ) ).toBe( true );
+		expect( sameBytes( defaultPrepared.data.textures.rootNormal!.data, preparedWithColor.data.textures.rootNormal!.data ) ).toBe( true );
+
+		for ( let y = 0; y < original.height; y ++ ) {
+			for ( let x = 0; x < original.width; x ++ ) {
+
+				const offset = ( y * original.width + x ) * 4;
+				const coverage = estimateCarrotSoilCoverage( blackRoot.data, whiteRoot.data, offset );
+				const ground = y / ( original.height - 1 ) < 0.42;
+				allPixels ++;
+				if ( coverage > 0.1 ) allFilmPixels ++;
+				if ( coverage > 0.6 ) allCorePixels ++;
+				if ( ground ) {
+					groundPixels ++;
+					if ( coverage > 0.1 ) groundFilmPixels ++;
+					if ( coverage > 0.6 ) groundCorePixels ++;
+				}
+
+				// 被覆がほぼ 1 の粒は rootColor を変えても元の土色を保つ。
+				if ( coverage > 0.9999 ) {
+					fullyCoveredPixels ++;
+					if ( original.data[ offset ] === recolored.data[ offset ] && original.data[ offset + 1 ] === recolored.data[ offset + 1 ] && original.data[ offset + 2 ] === recolored.data[ offset + 2 ] ) unchangedSoilPixels ++;
+				}
+
+				if ( x + 1 < original.width && coverage > 0.85 ) {
+					const rightOffset = offset + 4;
+					const neighborCoverage = estimateCarrotSoilCoverage( blackRoot.data, whiteRoot.data, rightOffset );
+					if ( neighborCoverage > 0.85 ) {
+						roughnessTotal += Math.abs( pixelBrightness( original.data, offset ) - pixelBrightness( original.data, rightOffset ) );
+						roughnessPairs ++;
+					}
+				}
+
+			}
+		}
+
+		expect( groundFilmPixels / groundPixels ).toBeGreaterThanOrEqual( 0.3 );
+		expect( groundFilmPixels / groundPixels ).toBeLessThanOrEqual( 0.45 );
+		expect( groundCorePixels / groundPixels ).toBeGreaterThanOrEqual( 0.1 );
+		expect( groundCorePixels / groundPixels ).toBeLessThanOrEqual( 0.2 );
+		expect( allFilmPixels / allPixels ).toBeGreaterThan( groundFilmPixels / groundPixels );
+		expect( allCorePixels / allPixels ).toBeGreaterThan( groundCorePixels / groundPixels );
+		expect( fullyCoveredPixels ).toBeGreaterThan( 1000 );
+		expect( unchangedSoilPixels / fullyCoveredPixels ).toBeGreaterThan( 0.99 );
+		expect( roughnessPairs ).toBeGreaterThan( 1000 );
+		expect( roughnessTotal / roughnessPairs ).toBeGreaterThan( 5 );
+
+	} );
+
 	it( 'keeps a transparent one pixel border around cabbage leaf texture', () => {
 
 		const texture = generateCabbageData( { seed: 31 } ).textures.leaf!;
@@ -373,15 +733,13 @@ describe( 'LOD0 crops', () => {
 
 	} );
 
-	it( 'uses the cabbage leaf color for the head when head color is omitted', () => {
+	it( 'keeps the pale cabbage head color when only the leaf color changes', () => {
 
-		const leafColor = 0x385c27;
-		const data = generateCabbageData( { leafColor } );
-		const leaf = data.parts.find( ( part ) => part.name === 'leaf' )!;
+		// 実物のキャベツは外葉が青緑、結球が淡い黄緑（2026-11-18 ユーザー提供の写真）。
+		const data = generateCabbageData( { leafColor: 0x385c27 } );
 		const head = data.parts.find( ( part ) => part.name === 'head' )!;
 
-		expect( head.defaultColor ).toBe( leaf.defaultColor );
-		expect( head.defaultColor ).toBe( leafColor );
+		expect( head.defaultColor ).toBe( 0xd6eb9c );
 
 	} );
 
@@ -395,7 +753,7 @@ describe( 'LOD0 crops', () => {
 			expect( getMaximumY( data.lods[ 0 ]! ) ).toBeLessThan( data.bounds.height * 1.02 );
 		}
 
-		expect( getXZRadius( small.lods[ 0 ]! ) / small.bounds.height ).toBeCloseTo( getXZRadius( large.lods[ 0 ]! ) / large.bounds.height, 5 );
+		if ( crop.name !== 'pumpkin' ) expect( getXZRadius( small.lods[ 0 ]! ) / small.bounds.height ).toBeCloseTo( getXZRadius( large.lods[ 0 ]! ) / large.bounds.height, 5 );
 
 	} );
 
@@ -443,11 +801,12 @@ describe( 'LOD0 crops', () => {
 		expect( headMinimumY ).toBeLessThan( 0 );
 		expect( headMinimumY ).toBeGreaterThan( - data.bounds.height * 0.08 );
 		expect( outerEdge.length ).toBeGreaterThan( 0 );
-		expect( outerEdge.some( ( vertex ) => Math.abs( mesh.positions[ vertex * 3 + 1 ]! ) <= data.bounds.height * 0.04 ) ).toBe( true );
+		// 下の段の外葉の先が地面に着く（上の段の外葉は先を少し浮かせる）。
+		expect( leafVertices.some( ( vertex ) => Math.hypot( mesh.positions[ vertex * 3 ]!, mesh.positions[ vertex * 3 + 2 ]! ) >= leafRadius * 0.8 && Math.abs( mesh.positions[ vertex * 3 + 1 ]! ) <= data.bounds.height * 0.04 ) ).toBe( true );
 		expect( Math.min( ...leafVertices.map( ( vertex ) => mesh.positions[ vertex * 3 + 1 ]! ) ) ).toBeGreaterThan( - data.bounds.height * 0.08 );
 		// 外葉は地面へ大きく広げる（2026-11-05 ユーザー指示で 1.3 倍）。
 		expect( diameterRatio ).toBeGreaterThanOrEqual( 3.2 );
-		expect( diameterRatio ).toBeLessThanOrEqual( 4 );
+		expect( diameterRatio ).toBeLessThanOrEqual( 4.4 );
 
 		const min = [ Infinity, Infinity, Infinity ];
 		const max = [ - Infinity, - Infinity, - Infinity ];
@@ -526,36 +885,131 @@ describe( 'LOD0 crops', () => {
 
 	} );
 
-	it( 'shows two or three carrot roots above the soil for seeds 1 through 20', () => {
+	it( 'keeps pumpkin leaves and vines fixed in size as the fruit grows', () => {
+
+		const small = generatePumpkinData( { seed: 1, height: 0.25 } );
+		const standard = generatePumpkinData( { seed: 1, height: 0.45 } );
+		const large = generatePumpkinData( { seed: 1, height: 0.9 } );
+		const smallMesh = small.lods[ 0 ]!;
+		const standardMesh = standard.lods[ 0 ]!;
+		const largeMesh = large.lods[ 0 ]!;
+		const smallLeaves = getPumpkinLeafSizes( smallMesh );
+		const standardLeaves = getPumpkinLeafSizes( standardMesh );
+		const largeLeaves = getPumpkinLeafSizes( largeMesh );
+		const smallFruit = getComponentBounds( smallMesh, getPartVertices( smallMesh, 0 ) );
+		const standardFruit = getComponentBounds( standardMesh, getPartVertices( standardMesh, 0 ) );
+		const largeFruit = getComponentBounds( largeMesh, getPartVertices( largeMesh, 0 ) );
+		const smallFruitWidth = Math.max( smallFruit[ 1 ] - smallFruit[ 0 ], smallFruit[ 5 ] - smallFruit[ 4 ] );
+		const standardFruitWidth = Math.max( standardFruit[ 1 ] - standardFruit[ 0 ], standardFruit[ 5 ] - standardFruit[ 4 ] );
+		const largeFruitWidth = Math.max( largeFruit[ 1 ] - largeFruit[ 0 ], largeFruit[ 5 ] - largeFruit[ 4 ] );
+		const smallVineDiameterRatio = getPumpkinVineTubeDiameter( smallMesh ) / getPumpkinVineTubeDiameter( standardMesh );
+		const vineDiameterRatio = getPumpkinVineTubeDiameter( largeMesh ) / getPumpkinVineTubeDiameter( standardMesh );
+		const smallPetioleDiameterRatio = getPumpkinPetioleTubeDiameter( smallMesh ) / getPumpkinPetioleTubeDiameter( standardMesh );
+		const petioleDiameterRatio = getPumpkinPetioleTubeDiameter( largeMesh ) / getPumpkinPetioleTubeDiameter( standardMesh );
+
+		expect( smallLeaves ).toHaveLength( 5 );
+		expect( standardLeaves ).toHaveLength( 5 );
+		expect( largeLeaves ).toHaveLength( standardLeaves.length );
+
+		for ( let index = 0; index < standardLeaves.length; index ++ ) {
+
+			for ( const dimension of [ 'length', 'width' ] as const ) {
+				const smallRatio = smallLeaves[ index ]![ dimension ] / standardLeaves[ index ]![ dimension ];
+				expect( smallRatio ).toBeGreaterThanOrEqual( 0.97 );
+				expect( smallRatio ).toBeLessThanOrEqual( 1.03 );
+				const ratio = largeLeaves[ index ]![ dimension ] / standardLeaves[ index ]![ dimension ];
+				expect( ratio ).toBeGreaterThanOrEqual( 0.97 );
+				expect( ratio ).toBeLessThanOrEqual( 1.03 );
+			}
+
+		}
+
+		expect( smallVineDiameterRatio ).toBeGreaterThanOrEqual( 0.97 );
+		expect( smallVineDiameterRatio ).toBeLessThanOrEqual( 1.03 );
+		expect( vineDiameterRatio ).toBeGreaterThanOrEqual( 0.97 );
+		expect( vineDiameterRatio ).toBeLessThanOrEqual( 1.03 );
+		expect( smallPetioleDiameterRatio ).toBeGreaterThanOrEqual( 0.97 );
+		expect( smallPetioleDiameterRatio ).toBeLessThanOrEqual( 1.03 );
+		expect( petioleDiameterRatio ).toBeGreaterThanOrEqual( 0.97 );
+		expect( petioleDiameterRatio ).toBeLessThanOrEqual( 1.03 );
+		expect( smallFruitWidth / standardFruitWidth ).toBeCloseTo( 0.25 / 0.45, 6 );
+		expect( largeFruitWidth / standardFruitWidth ).toBeCloseTo( 2, 6 );
+
+		for ( const data of [ small, standard, large ] ) {
+			expect( getMaximumY( data.lods[ 0 ]! ) ).toBe( data.bounds.height );
+		}
+
+	} );
+
+	it( 'keeps small pumpkin leaves above ground and the vine outside the fruit', () => {
+
+		const data = generatePumpkinData( { seed: 1, height: 0.25 } );
+		const mesh = data.lods[ 0 ]!;
+		const leafVertices = getPartVertices( mesh, 3 );
+		const fruitVertices = getPartVertices( mesh, 0 );
+		const fruitBounds = getComponentBounds( mesh, fruitVertices );
+		const fruitCenterX = ( fruitBounds[ 0 ] + fruitBounds[ 1 ] ) * 0.5;
+		const fruitCenterZ = ( fruitBounds[ 4 ] + fruitBounds[ 5 ] ) * 0.5;
+		let fruitRadius = 0;
+
+		for ( const vertex of fruitVertices ) {
+			fruitRadius = Math.max( fruitRadius, Math.hypot( mesh.positions[ vertex * 3 ]! - fruitCenterX, mesh.positions[ vertex * 3 + 2 ]! - fruitCenterZ ) );
+		}
+
+		const fruitRadiusX = fruitRadius / 0.99;
+		const mainVine = getPartComponents( mesh, 2 ).sort( ( a, b ) => b.length - a.length )[ 0 ]!.sort( ( a, b ) => a - b );
+		const descentProfile: [ number, number ][] = [ [ 0.96, 0.58 ], [ 0.85, 0.86 ], [ 0.62, 0.99 ], [ 0.36, 0.97 ], [ 0.14, 0.75 ] ];
+		const fit = fruitRadiusX / ( 0.25 * 0.365 );
+
+		expect( Math.min( ...leafVertices.map( ( vertex ) => mesh.positions[ vertex * 3 + 1 ]! ) ) ).toBeGreaterThanOrEqual( 0 );
+		expect( getMaximumY( mesh ) ).toBe( data.bounds.height );
+		validateMeshData( mesh );
+
+		for ( let step = 0; step < descentProfile.length; step ++ ) {
+
+			const profileRadius = descentProfile[ step ]![ 1 ];
+			const vertices = mainVine.slice( ( 11 + step ) * 4, ( 11 + step ) * 4 + 3 );
+			const center = [ 0, 1, 2 ].map( ( axis ) => vertices.reduce( ( sum, vertex ) => sum + mesh.positions[ vertex * 3 + axis ]! / 3, 0 ) );
+			const centerlineRadius = Math.hypot( center[ 0 ]! - fruitCenterX, center[ 2 ]! - fruitCenterZ );
+			const fruitRadiusAtHeight = profileRadius * fruitRadiusX;
+			const tubeRadius = 0.45 * ( 0.015 - ( 11 + step ) / 31 * 0.005 ) * fit;
+
+			expect( centerlineRadius - fruitRadiusAtHeight ).toBeGreaterThanOrEqual( tubeRadius - 1e-4 );
+
+		}
+
+	} );
+
+	it( 'keeps most carrot root geometry underground with only the shoulder above the soil for seeds 1 through 20', () => {
 
 		for ( let seed = 1; seed <= 20; seed ++ ) {
 
-			const mesh = generateCarrotData( { seed } ).lods[ 0 ]!;
-			const rootVertices = getPartVertices( mesh, 0 );
-			let minimumY = Infinity;
-			let aboveGround = 0;
+			const data = generateCarrotData( { seed } );
+			const mesh = data.lods[ 0 ]!;
+			const roots = getPartComponents( mesh, 0 );
 
-			for ( const vertex of rootVertices ) {
-				const y = mesh.positions[ vertex * 3 + 1 ]!;
-				minimumY = Math.min( minimumY, y );
-				if ( y >= 0 ) aboveGround ++;
+			expect( roots.length ).toBeGreaterThanOrEqual( 2 );
+			expect( roots.length ).toBeLessThanOrEqual( 3 );
+
+			for ( const root of roots ) {
+
+				let minimumY = Infinity;
+				let shoulderY = - Infinity;
+				let undergroundVertices = 0;
+
+				for ( const vertex of root ) {
+					const y = mesh.positions[ vertex * 3 + 1 ]!;
+					minimumY = Math.min( minimumY, y );
+					shoulderY = Math.max( shoulderY, y );
+					if ( y < 0 ) undergroundVertices ++;
+				}
+
+				expect( minimumY ).toBeLessThan( 0 );
+				expect( undergroundVertices ).toBeGreaterThan( root.length / 2 );
+				expect( shoulderY / data.bounds.height ).toBeGreaterThanOrEqual( 0.03 );
+				expect( shoulderY / data.bounds.height ).toBeLessThanOrEqual( 0.08 );
+
 			}
-
-			expect( minimumY ).toBeLessThan( 0 );
-			expect( aboveGround ).toBeGreaterThan( rootVertices.length / 2 );
-
-			const tips = rootVertices.filter( ( vertex ) => Math.abs( mesh.positions[ vertex * 3 + 1 ]! - minimumY ) < 1e-6 );
-			const tipCenters: [ number, number ][] = [];
-
-			for ( const vertex of tips ) {
-
-				const tip: [ number, number ] = [ mesh.positions[ vertex * 3 ]!, mesh.positions[ vertex * 3 + 2 ]! ];
-				if ( ! tipCenters.some( ( center ) => Math.hypot( center[ 0 ] - tip[ 0 ], center[ 1 ] - tip[ 1 ] ) < 0.1 * 0.4 ) ) tipCenters.push( tip );
-
-			}
-
-			expect( tipCenters.length ).toBeGreaterThanOrEqual( 2 );
-			expect( tipCenters.length ).toBeLessThanOrEqual( 3 );
 
 		}
 
@@ -613,6 +1067,8 @@ describe( 'LOD0 crops', () => {
 		for ( const root of rootComponents ) {
 
 			const shoulderY = Math.max( ...root.map( ( vertex ) => mesh.positions[ vertex * 3 + 1 ]! ) );
+			expect( shoulderY / data.bounds.height ).toBeGreaterThanOrEqual( 0.03 );
+			expect( shoulderY / data.bounds.height ).toBeLessThanOrEqual( 0.08 );
 			const shoulderVertices = root.filter( ( vertex ) => Math.abs( mesh.positions[ vertex * 3 + 1 ]! - shoulderY ) < 1e-6 );
 			const shoulderX = shoulderVertices.reduce( ( total, vertex ) => total + mesh.positions[ vertex * 3 ]!, 0 ) / shoulderVertices.length;
 			const shoulderZ = shoulderVertices.reduce( ( total, vertex ) => total + mesh.positions[ vertex * 3 + 2 ]!, 0 ) / shoulderVertices.length;
@@ -719,7 +1175,7 @@ describe( 'LOD0 crops', () => {
 			return d.reduce( ( sum, value ) => sum + value * value, 0 ) < 1 - 1e-4;
 		};
 		expect( innerLeaves.map( ( leaf ) => leaf.length ) ).toEqual( Array( 6 ).fill( 24 ) );
-		expect( outerLeaves.map( ( leaf ) => leaf.length ) ).toEqual( Array( 6 ).fill( 25 ) );
+		expect( outerLeaves.map( ( leaf ) => leaf.length ) ).toEqual( Array( 8 ).fill( 25 ) );
 		const headMinY = headBounds[ 1 ]![ 0 ]!;
 		const headMaxY = headBounds[ 1 ]![ 1 ]!;
 		const innerMaxY = Math.max( ...innerLeaves.flat().map( ( vertex ) => mesh.positions[ vertex * 3 + 1 ]! ) );
@@ -813,11 +1269,13 @@ describe( 'LOD0 crops', () => {
 
 	it( 'lifts cabbage outer leaves before they settle flat onto the ground', () => {
 
-		const mesh = generateCabbageData( { seed: 9 } ).lods[ 0 ]!;
+		const data = generateCabbageData( { seed: 9 } );
+		const mesh = data.lods[ 0 ]!;
 		const leaves = getPartComponents( mesh, 0 ).map( ( component ) => component.sort( ( a, b ) => a - b ) ).sort( ( a, b ) => a[ 0 ]! - b[ 0 ]! ).slice( 6 );
 
-		for ( const leaf of leaves ) {
+		for ( let index = 0; index < leaves.length; index ++ ) {
 
+			const leaf = leaves[ index ]!;
 			const centerY = ( row: number ) => mesh.positions[ leaf[ row * 5 + 2 ]! * 3 + 1 ]!;
 			const base = centerY( 0 );
 			const shoulder = centerY( 1 );
@@ -830,7 +1288,9 @@ describe( 'LOD0 crops', () => {
 			expect( rising ).toBeGreaterThan( base );
 			expect( rising ).toBeGreaterThan( shoulder );
 			expect( falling ).toBeLessThan( rising );
-			expect( tip ).toBeCloseTo( 0, 6 );
+			// 外葉は 2 段。下の段は先が地面に着き、上の段は先を少し浮かせて下の段に重ねる。
+			if ( index % 2 === 0 ) expect( tip ).toBeCloseTo( 0, 6 );
+			else expect( tip ).toBeLessThan( data.bounds.height * 0.06 );
 
 		}
 

@@ -2,10 +2,11 @@ import { MeshBuilder } from '../meshBuilder';
 import { addTube } from '../primitives';
 import { createRandom } from '../random';
 import type { Random } from '../random';
-import type { MeshData, PartDef, Vec3, VegetationData } from '../types';
+import type { MeshData, PartDef, TextureData, TextureGeneratorDef, Vec3, VegetationData } from '../types';
 import type { NormalizedVegetationGeneration } from '../vegetationGeneration';
+import { registerTextureRegenerator } from '../textureRegenerator';
 import { addBentLeaf, fitCropMeshes, getCropBoundsRadius } from './crop';
-import { createCarrotLeafTextures } from './cropTextures';
+import { createCarrotLeafTextures, createCarrotRootColorTexture, createCarrotRootTextures } from './cropTextures';
 
 export interface CarrotOptions {
 	seed?: number;
@@ -19,6 +20,16 @@ export const DEFAULT_CARROT_HEIGHT = 0.4;
 export const DEFAULT_CARROT_ROOT_COLOR = 0xf07a1e;
 export const DEFAULT_CARROT_STEM_COLOR = 0x6cb83a;
 export const DEFAULT_CARROT_LEAF_COLOR = 0x6cb83a;
+const CARROT_ROOT_SINK = 0.15;
+
+function regenerateCarrotRootTextureData( _existing: TextureData, generator: TextureGeneratorDef, color: number ): TextureData {
+
+	if ( generator.type !== 'carrot-root' ) throw new Error( 'Carrot root texture cannot be regenerated' );
+	return createCarrotRootColorTexture( generator.seed, color );
+
+}
+
+registerTextureRegenerator( 'carrot-root', regenerateCarrotRootTextureData );
 
 interface CarrotDetail {
 	rootCountMin: number;
@@ -39,18 +50,21 @@ function shade( color: [ number, number, number ], factor: number ): [ number, n
 
 }
 
-function addCarrotRoot( builder: MeshBuilder, center: Vec3, lean: Vec3, height: number, segments: number, color: [ number, number, number ], random: Random ): void {
+function addCarrotRoot( builder: MeshBuilder, center: Vec3, lean: Vec3, height: number, segments: number, color: [ number, number, number ], random: Random, uOffset: number, mirror: boolean ): void {
 
 	const ringHeights = [ 0.2, 0.18, 0.12, 0, - 0.12, - 0.22, - 0.28 ];
 	const ringRadii = [ 0.034, 0.056, 0.062, 0.05, 0.032, 0.013, 0.002 ];
+	const uDirection = mirror ? - 1 : 1;
 	const rings: number[][] = [];
 
 	for ( let row = 0; row < ringHeights.length; row ++ ) {
 
 		const t = row / ( ringHeights.length - 1 );
+		const v = ( ringHeights[ 0 ]! - ringHeights[ row ]! ) / ( ringHeights[ 0 ]! - ( - 0.28 ) );
 		const ring: number[] = [];
+		let firstVertex: { position: Vec3; normal: Vec3; color: [ number, number, number ] } | null = null;
 		const radiusJitter = random.range( 0.94, 1.06 );
-		const ringY = height * ringHeights[ row ]!;
+		const ringY = height * ( ringHeights[ row ]! - CARROT_ROOT_SINK );
 
 		for ( let segment = 0; segment < segments; segment ++ ) {
 
@@ -65,28 +79,35 @@ function addCarrotRoot( builder: MeshBuilder, center: Vec3, lean: Vec3, height: 
 			];
 			const normal: Vec3 = [ Math.cos( angle ), 0.28 + 0.2 * ( 1 - t ), Math.sin( angle ) ];
 			const normalLength = Math.hypot( normal[ 0 ], normal[ 1 ], normal[ 2 ] );
+			const vertexNormal: Vec3 = [ normal[ 0 ] / normalLength, normal[ 1 ] / normalLength, normal[ 2 ] / normalLength ];
 			const vertexColor = shade( color, Math.min( 1, 0.84 + 0.12 * ( 1 - t ) + random.range( - 0.025, 0.025 ) ) );
-			ring.push( builder.addVertex( position, [ normal[ 0 ] / normalLength, normal[ 1 ] / normalLength, normal[ 2 ] / normalLength ], [ segment / segments, t ], vertexColor, 0 ) );
+			ring.push( builder.addVertex( position, vertexNormal, [ uOffset + uDirection * segment / segments, v ], vertexColor, 0 ) );
+			if ( segment === 0 ) firstVertex = { position, normal: vertexNormal, color: vertexColor };
 
 		}
+
+		// 継ぎ目は segment 0 の属性を複製し、乱数を追加で引かない。
+		const seam = firstVertex!;
+		ring.push( builder.addVertex( seam.position, seam.normal, [ uOffset + uDirection, v ], seam.color, 0 ) );
 
 		rings.push( ring );
 
 	}
 
-	const topCenter: Vec3 = [ center[ 0 ], height * 0.2, center[ 2 ] ];
-	const topIndex = builder.addVertex( topCenter, [ 0, 1, 0 ], [ 0.5, 0.5 ], shade( color, 0.94 ), 0 );
-	const tip: Vec3 = [ center[ 0 ] + lean[ 0 ] * height, - height * 0.28, center[ 2 ] + lean[ 2 ] * height ];
-	const tipIndex = builder.addVertex( tip, [ lean[ 0 ], - 1, lean[ 2 ] ], [ 0.5, 1 ], shade( color, 0.72 ), 0 );
+	const topCenter: Vec3 = [ center[ 0 ], height * ( 0.2 - CARROT_ROOT_SINK ), center[ 2 ] ];
+	const capU = uOffset + uDirection * 0.5;
+	const topIndex = builder.addVertex( topCenter, [ 0, 1, 0 ], [ capU, 0 ], shade( color, 0.94 ), 0 );
+	const tip: Vec3 = [ center[ 0 ] + lean[ 0 ] * height, - height * ( 0.28 + CARROT_ROOT_SINK ), center[ 2 ] + lean[ 2 ] * height ];
+	const tipIndex = builder.addVertex( tip, [ lean[ 0 ], - 1, lean[ 2 ] ], [ capU, 1 ], shade( color, 0.72 ), 0 );
 
 	for ( let segment = 0; segment < segments; segment ++ ) {
-		builder.addTriangle( topIndex, rings[ 0 ]![ ( segment + 1 ) % segments ]!, rings[ 0 ]![ segment ]! );
+		builder.addTriangle( topIndex, rings[ 0 ]![ segment + 1 ]!, rings[ 0 ]![ segment ]! );
 	}
 
 	for ( let row = 0; row < rings.length - 1; row ++ ) {
 		for ( let segment = 0; segment < segments; segment ++ ) {
 
-			const next = ( segment + 1 ) % segments;
+			const next = segment + 1;
 			const a = rings[ row ]![ segment ]!;
 			const b = rings[ row + 1 ]![ segment ]!;
 			const c = rings[ row ]![ next ]!;
@@ -99,7 +120,7 @@ function addCarrotRoot( builder: MeshBuilder, center: Vec3, lean: Vec3, height: 
 
 	const lastRing = rings[ rings.length - 1 ]!;
 	for ( let segment = 0; segment < segments; segment ++ ) {
-		builder.addTriangle( lastRing[ segment ]!, lastRing[ ( segment + 1 ) % segments ]!, tipIndex );
+		builder.addTriangle( lastRing[ segment ]!, lastRing[ segment + 1 ]!, tipIndex );
 	}
 
 }
@@ -113,6 +134,7 @@ function buildCarrotMesh(
 ): MeshData {
 
 	const random = createRandom( seed );
+	const rootUvRandom = createRandom( seed * 71 + 13 );
 	const builder = new MeshBuilder();
 	const rootPartIndex = 0;
 	const stemPartIndex = 1;
@@ -126,11 +148,13 @@ function buildCarrotMesh(
 	for ( let root = 0; root < rootCount; root ++ ) {
 
 		const angle = rootPhase + root / rootCount * Math.PI * 2 + random.range( - 0.12, 0.12 );
+		const uOffset = ( root / rootCount + rootUvRandom.range( - 0.06, 0.06 ) + 1 ) % 1;
+		const mirror = root % 2 === 1;
 		const radius = height * random.range( 0.148, 0.152 );
 		const center: Vec3 = [ Math.cos( angle ) * radius, 0, Math.sin( angle ) * radius ];
 		const lean: Vec3 = [ Math.cos( angle ) * random.range( 0.015, 0.025 ), 0, Math.sin( angle ) * random.range( 0.015, 0.025 ) ];
 		roots.push( { center, angle } );
-		addCarrotRoot( builder, center, lean, height, detail.rootSegments, rootColor, random );
+		addCarrotRoot( builder, center, lean, height, detail.rootSegments, rootColor, random, uOffset, mirror );
 
 	}
 
@@ -151,12 +175,13 @@ function buildCarrotMesh(
 			const horizontal = length * Math.sin( opening );
 			const vertical = length * Math.cos( opening );
 			const baseOffset = height * random.range( 0.005, 0.012 );
-			const base: Vec3 = [ root.center[ 0 ] + radial[ 0 ] * baseOffset, height * 0.2, root.center[ 2 ] + radial[ 2 ] * baseOffset ];
+			const stemPathBase: Vec3 = [ root.center[ 0 ] + radial[ 0 ] * baseOffset, height * 0.2, root.center[ 2 ] + radial[ 2 ] * baseOffset ];
+			const rootShoulder: Vec3 = [ stemPathBase[ 0 ], stemPathBase[ 1 ] - height * CARROT_ROOT_SINK, stemPathBase[ 2 ] ];
 			const sway = height * random.range( 0.012, 0.022 ) * ( stem === 0 ? - 1 : 1 );
 			const pointAt = ( t: number ): Vec3 => [
-				base[ 0 ] + radial[ 0 ] * horizontal * t + tangent[ 0 ] * sway * Math.sin( Math.PI * t ),
-				base[ 1 ] + vertical * t,
-				base[ 2 ] + radial[ 2 ] * horizontal * t + tangent[ 2 ] * sway * Math.sin( Math.PI * t ),
+				stemPathBase[ 0 ] + radial[ 0 ] * horizontal * t + tangent[ 0 ] * sway * Math.sin( Math.PI * t ),
+				stemPathBase[ 1 ] + vertical * t,
+				stemPathBase[ 2 ] + radial[ 2 ] * horizontal * t + tangent[ 2 ] * sway * Math.sin( Math.PI * t ),
 			];
 			// 葉の板は茎の管の最後の区間と同じ向きに、管の先から始める。管はそのまま板の中へ少し伸ばし、
 			// 板に描いた軸と同じ太さまで細らせて重ねる（管の平らな先や板の端が見えて、茎が途切れて見えた）。
@@ -170,7 +195,7 @@ function buildCarrotMesh(
 			const tubeEnd: Vec3 = [ tip[ 0 ] + direction[ 0 ] * overlap, tip[ 1 ] + direction[ 1 ] * overlap, tip[ 2 ] + direction[ 2 ] * overlap ];
 			const radius = height * random.range( 0.019, 0.022 ) * 0.4;
 			// middle → tip → tubeEnd は一直線なので、tip の輪は置かない（形は同じで頂点を減らせる）。
-			addTube( builder, [ base, middle, tubeEnd ], [ radius, radius * 0.6, radius * 0.12 ], detail.stemSegments, { color: shade( stemColor, Math.min( 1, random.range( 0.96, 1.04 ) ) ), wind: ( t ) => t * 0.42, capEnd: true } );
+			addTube( builder, [ rootShoulder, middle, tubeEnd ], [ radius, radius * 0.6, radius * 0.12 ], detail.stemSegments, { color: shade( stemColor, Math.min( 1, random.range( 0.96, 1.04 ) ) ), wind: ( t ) => t * 0.42, capEnd: true } );
 
 			const side: Vec3 = tangent;
 			const curl = random.range( 0.38, 0.62 );
@@ -247,11 +272,14 @@ export function generateCarrotData( options: CarrotOptions = {} ): VegetationDat
 	// 葉カードの広がりを収めるため、株全体を少し低くする。
 	fitCropMeshes( [ lod0 ], height * 0.95 );
 	const leaf = createCarrotLeafTextures( seed );
+	const root = createCarrotRootTextures( seed, rootColor );
 	const parts: PartDef[] = [
 		{
 			name: 'root',
 			defaultColor: rootColor,
-			texture: null,
+			texture: 'root',
+			normalTexture: 'rootNormal',
+			colorizesTexture: true,
 			roughness: 0.86,
 			alphaTest: 0,
 			doubleSided: false,
@@ -283,7 +311,8 @@ export function generateCarrotData( options: CarrotOptions = {} ): VegetationDat
 		parts,
 		lods: [ lod0, lod0, lod0, lod0, lod0 ],
 		collider: null,
-		textures: { leaf: leaf.color },
+		textures: { leaf: leaf.color, root: root.color, rootNormal: root.normal },
+		textureGenerators: { root: { type: 'carrot-root', seed, size: root.color.width } },
 		bounds: { radius: getCropBoundsRadius( lod0 ), height },
 	};
 
