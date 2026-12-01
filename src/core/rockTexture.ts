@@ -1228,6 +1228,10 @@ export function createRockTextures( seed: number, size = ROCK_TEXTURE_SIZE, shap
 	const fineBandNoise = createPeriodicNoise1D( seedOffset + 73, bandCount * 5 );
 	const detailMaskNoise = createPeriodicNoise( seedOffset + 113, 3, 3, size );
 	const streakNoise = createPeriodicNoise( seedOffset + 127, 12, 48, size );
+	const grainNoise = createPeriodicNoise( seedOffset + 149, 36, 48, size );
+	const microNoise = createPeriodicNoise( seedOffset + 163, 104, 144, size );
+	const poreNoise = createPeriodicNoise( seedOffset + 181, 72, 96, size );
+	const mineralNoise = createPeriodicNoise( seedOffset + 197, 18, 26, size );
 	const facetNormals = [ ...getTextureFacetNormals( shapeSeed, shapeMesh, scoopShape?.shape, scoopShape?.verticalOffset ), [ 0, - 1, 0 ] as Vec3 ];
 	const facetNormalX: number[] = [];
 	const facetNormalY: number[] = [];
@@ -1314,6 +1318,10 @@ export function createRockTextures( seed: number, size = ROCK_TEXTURE_SIZE, shap
 	const broadNoiseRow = new Float64Array( size );
 	const mediumNoiseRow = new Float64Array( size );
 	const detailMaskNoiseRow = new Float64Array( size );
+	const grainNoiseRow = new Float64Array( size );
+	const microNoiseRow = new Float64Array( size );
+	const poreNoiseRow = new Float64Array( size );
+	const mineralNoiseRow = new Float64Array( size );
 
 	for ( let y = 0; y < size; y ++ ) {
 
@@ -1325,6 +1333,10 @@ export function createRockTextures( seed: number, size = ROCK_TEXTURE_SIZE, shap
 		broadNoise.fillPixelRow( y, broadNoiseRow );
 		mediumNoise.fillPixelRow( y, mediumNoiseRow );
 		detailMaskNoise.fillPixelRow( y, detailMaskNoiseRow );
+		grainNoise.fillPixelRow( y, grainNoiseRow );
+		microNoise.fillPixelRow( y, microNoiseRow );
+		poreNoise.fillPixelRow( y, poreNoiseRow );
+		mineralNoise.fillPixelRow( y, mineralNoiseRow );
 
 		for ( let x = 0; x < size; x ++ ) {
 
@@ -1378,10 +1390,17 @@ export function createRockTextures( seed: number, size = ROCK_TEXTURE_SIZE, shap
 			const broad = broadNoiseRow[ x ]!;
 			const medium = mediumNoiseRow[ x ]!;
 			const detail = smoothstep( - 0.25, 0.5, detailMaskNoiseRow[ x ]! + 1 );
+			const grain = grainNoiseRow[ x ]!;
+			const micro = microNoiseRow[ x ]!;
+			const pore = smoothstep( 0.38, 0.88, poreNoiseRow[ x ]! );
+			const mineral = mineralNoiseRow[ x ]!;
 			const localizedStrata = strata * ( 0.25 + detail * 0.75 );
 			const along = fract( brushDirection[ 0 ] * u + brushDirection[ 1 ] * v + warp * 0.015 );
 			const across = fract( - brushDirection[ 1 ] * u + brushDirection[ 0 ] * v + warp * 0.02 );
 			const fineStreak = ( 1 - smoothstep( 0.18, 0.75, streakNoise.sampleUnit( along, across ) + 1 ) ) * detail;
+			const vein = smoothstep( 0.62, 0.94, fineBandNoise( fract( phase * 7 + warp * 0.31 ) ) ) * detail;
+			const mica = smoothstep( 0.62, 0.92, grain ) * smoothstep( - 0.1, 0.72, micro );
+			const oxide = smoothstep( - 0.05, 0.8, mineral ) * ( 0.35 + detail * 0.65 );
 			const crackIndex = rowOffset + x;
 			const crackDistance = Math.sqrt( crackDistances.distances[ crackIndex ]! );
 			const crackCore = 1 - smoothstep( 0.12, 0.78, crackDistance );
@@ -1414,13 +1433,13 @@ export function createRockTextures( seed: number, size = ROCK_TEXTURE_SIZE, shap
 
 			}
 
-			const textureVariation = broad * 1.4 + medium * 0.7 + localizedStrata * 0.5 + chipRim * 2 - fineStreak * 0.9 - chipCore * 8 - fineCrack * 28 - fineCrackEdge * 3 + fineCrackRim * 10;
+			const textureVariation = broad * 5.2 + medium * 3.5 + localizedStrata * 2.6 + grain * 4.2 + micro * 2.2 + mica * 10 + vein * 5.5 + chipRim * 4 - fineStreak * 2.2 - chipCore * 11 - fineCrack * 25 - fineCrackEdge * 4 + fineCrackRim * 11;
 			const index = crackIndex;
 
-			heightMap[ index ] = broad * 0.014 + medium * 0.008 - fineStreak * 0.0003 - chipCore * 0.004 + chipRim * 0.001 - fineCrack * 0.014 - fineCrackEdge * 0.002 + fineCrackRim * 0.006;
-			albedoData[ index * 4 ] = Math.round( clamp( facetValue0 * ( 1 + edgeHighlight * 0.14 ) + textureVariation + hue0, 0, 255 ) );
-			albedoData[ index * 4 + 1 ] = Math.round( clamp( facetValue1 * ( 1 + edgeHighlight * 0.14 ) + textureVariation + hue1, 0, 255 ) );
-			albedoData[ index * 4 + 2 ] = Math.round( clamp( facetValue2 * ( 1 + edgeHighlight * 0.14 ) + textureVariation + hue2, 0, 255 ) );
+			heightMap[ index ] = broad * 0.014 + medium * 0.008 + localizedStrata * 0.0022 + grain * 0.0018 + micro * 0.0007 - pore * 0.002 - fineStreak * 0.0006 - chipCore * 0.004 + chipRim * 0.0015 - fineCrack * 0.014 - fineCrackEdge * 0.002 + fineCrackRim * 0.006 + mica * 0.00065 + vein * 0.00045;
+			albedoData[ index * 4 ] = Math.round( clamp( facetValue0 * ( 1 + edgeHighlight * 0.14 ) + textureVariation + hue0 + oxide * 4.5, 0, 255 ) );
+			albedoData[ index * 4 + 1 ] = Math.round( clamp( facetValue1 * ( 1 + edgeHighlight * 0.14 ) + textureVariation + hue1 + oxide * 1.8, 0, 255 ) );
+			albedoData[ index * 4 + 2 ] = Math.round( clamp( facetValue2 * ( 1 + edgeHighlight * 0.14 ) + textureVariation + hue2 - oxide * 3.5, 0, 255 ) );
 			albedoData[ index * 4 + 3 ] = 255;
 
 		}
@@ -1466,8 +1485,8 @@ export function createRockTextures( seed: number, size = ROCK_TEXTURE_SIZE, shap
 			const bottomRight = heightMap[ bottomRow + right ]!;
 			const gradientX = ( topRight + 2 * middleRight + bottomRight - topLeft - 2 * middleLeft - bottomLeft ) / 8;
 			const gradientY = ( bottomLeft + 2 * bottomCenter + bottomRight - topLeft - 2 * topCenter - topRight ) / 8;
-			const normalX = - gradientX * size * 0.3;
-			const normalY = - gradientY * size * 0.3;
+			const normalX = - gradientX * size * 0.42;
+			const normalY = - gradientY * size * 0.42;
 			const inverseLength = 1 / Math.hypot( normalX, normalY, 1 );
 
 			normalData[ index * 4 ] = Math.round( ( normalX * inverseLength * 0.5 + 0.5 ) * 255 );

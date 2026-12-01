@@ -58,8 +58,8 @@ describe( 'rock texture output goldens', () => {
 
 		const expected = {
   "rock-1-default": {
-    "albedo": "85d5ca46b16f0d1a235754ec5ceb8f0985b99ae6ac17ac137a1d039b5e0d2c57",
-    "normal": "f70a3d177a9209e14114f3050647eb428bbfe8f41c0a58fc8e9e14ab5576cf58",
+    "albedo": "3a47b446b87dc694063535ad5a94045d004f512a579765485915b72c7e494814",
+    "normal": "522d14c327c07831fca42601576b60cace945a18a86f631e541cddd0b5767416",
     "lods": [
       "73fdf80ae87d33cc482a8bb3bc63a06ac1829fa510462cf0b0c598e4623557cb",
       "1f7e5bdc54324fd7dbe956d20250d3958d233d63ac9a651c4b21b247aa3c3477",
@@ -67,11 +67,11 @@ describe( 'rock texture output goldens', () => {
       "a2a2f5127f61f47c5bb08151519824de40f1496e56f654b1ad9fe65554e3316b",
       "59756fa4af71fd9c755a4f203fc6c7797e7477d3c0355b3b9efa4ce9cb2e00ab"
     ],
-    "impostor": "32a61d119891743ae97abe173538d96952964d5222965d78ba91dfe14eb8e9b2"
+    "impostor": "e3adb7e772e6ff627f418bd8f526de7e005839623c927398728a5dbfee65c628"
   },
   "rock-1-closed": {
-    "albedo": "cdfcbf3686fabda29d0a1c7fd8d9d01d889ce123b451a6c845512907f28a6ed6",
-    "normal": "f560b5d6222d0381e0059a5de2feb5ae61c4839a720f93a8f4f82734036025d6",
+    "albedo": "5d20003aea3082445918f338807d08bac068a2fb008fce12c58c588b451e9ab3",
+    "normal": "f9c40f82559f137583fb39182fb944067686732bb3b30f60a2f5fdfdfe3de25d",
     "lods": [
       "570b71c3febc6c717d79509b673e8542278c18f03ad235de653bf84605bacba1",
       "58de894a9b92ed79c262b4442f869ef341ed4adb7b6b71d022aed3ebcd9c11b9",
@@ -79,11 +79,11 @@ describe( 'rock texture output goldens', () => {
       "945435cc199b73ab7aabc87148f71a0c36489e3b565dc94cbf2faa855c27ccce",
       "d22a440d9a5cedd8a38f1992e958b6ac10a6cb87f70c93d1afc251b4f32cf29c"
     ],
-    "impostor": "53d8445ec8787ddd5f262f037f259f1ac5788ea0dc0bc3d879cdbd33c89e9155"
+    "impostor": "a3a94e8018ff43fadab50b7d867545fd08cdfc5df27367f7c3f3f6ef534fcfe8"
   },
   "rock-1-moss": {
-    "albedo": "8015cb3f8e63045e11eb8261bac8da8a81979d7b747c9fca0555d8fa404c948b",
-    "normal": "f902e008079d3bb5c5ed508535b14c6926882772ce1d591732985892db5a1e72",
+    "albedo": "0e511bbed1defaff781270ccbf5864ae610e8df302afd3b35972dabae43d228f",
+    "normal": "0b27bcadbefdfbef60b27bf4e7ffce1e597dd9abd8eff9626a1b39d3a4b72a22",
     "lods": [
       "73fdf80ae87d33cc482a8bb3bc63a06ac1829fa510462cf0b0c598e4623557cb",
       "1f7e5bdc54324fd7dbe956d20250d3958d233d63ac9a651c4b21b247aa3c3477",
@@ -91,11 +91,11 @@ describe( 'rock texture output goldens', () => {
       "a2a2f5127f61f47c5bb08151519824de40f1496e56f654b1ad9fe65554e3316b",
       "59756fa4af71fd9c755a4f203fc6c7797e7477d3c0355b3b9efa4ce9cb2e00ab"
     ],
-    "impostor": "ca19320793b652932fb0be5d9f4e337aa2d01c405e5bf70d4982d0e3a2bfd4f2"
+    "impostor": "000a1167673902dd8818c9b3383979693064866ac546692e868d191d68618e0c"
   },
   "rock-7-default": {
-    "albedo": "44b2e264d8e7ad8f18c5b5787a6edf753db1632d79e2880e62048c8b6ae1fc5a",
-    "normal": "adbc99741c546656cab8fc2c36accf5a869a9f33882cfdd89ac26247adcec708",
+    "albedo": "a730c889b67066f14daf4a7beb115d2c328b846410b91f16c866c8d9ca47203d",
+    "normal": "3a9a41860dc5cfbfb32173bcd20d232ee435ee65fe391304e470862d368564bc",
     "lods": [
       "d2fbd5dd5e73c13696233eaa907def304a2b097157d239628d94761781080ed6",
       "c9fa0b62e8227742dbf20306e45ffaecdfec6af7a8fb81e9d16c3e02b87e1add",
@@ -103,11 +103,11 @@ describe( 'rock texture output goldens', () => {
       "ec9e00cb5403be7ccdd8d4cd8063ad0bb9b6dc6398513d88ff862cab776dc423",
       "6e13ce358f7105db6f0a0e703bbbdf96d159d5483335973bd0b20c52a8f70bf7"
     ],
-    "impostor": "4a3c169a213a7d0df7542ccab84f8252bc4306340d98f353fc797d5b290ee552"
+    "impostor": "024809f180a5b6f31b215cf3a079184a6a32d5577dddeb1544cbc57611796a22"
   },
   "rock-7-closed": {
-    "albedo": "ce73e4d695dd5910e08236574f44b018ebfbc846bdacbf697e2c4189a81089d3",
-    "normal": "9008dfaedab03d9bb0f4c5b4c88b5fb1a1b0f7344806eaaa92151656f69fab7e",
+    "albedo": "29b0deadc8fc5ea5ac5662d7335724f6a887482cd8c65454ec68d4301103684d",
+    "normal": "515579fda43704c9c1e13efc5ad82d63a72394e5ae71d3f792c43ee1f7c21cf4",
     "lods": [
       "42f91dc039cd06bfc7f245f5baf30722be17633657f6bdb1117863ead3ea3796",
       "99f12fc661fa3b07d11f72e5e11d9c910ba47e13a21b4f647e1ea6e5a56384f5",
@@ -115,11 +115,11 @@ describe( 'rock texture output goldens', () => {
       "380ba03b92de7fa78fcecb20b525f64bca252ff4b01137255ee0015f14b33499",
       "5c22a227b29a5995b357e5e59c80537fca1159102a7e327c55b77ff9025310c5"
     ],
-    "impostor": "f9ffcf64ca6f136a38edfeb0d4e58ebbba6a4223b9a17cc999960fd4a9c7f70f"
+    "impostor": "23c0a65e0ed280ba28efec05892db7329d77362b32a3fb7453bdb3b7340758ad"
   },
   "rock-7-moss": {
-    "albedo": "32eddb2b5740054266476aee220663cf66f46c3e45394df5c2ff9bf747c85df4",
-    "normal": "ad25903c408a3eed9f1ab5715d271e7aa74ebeaeea4a4f43791e7e7477b4163d",
+    "albedo": "dc82669f9e23fe2847350b70e7416bd5c3c2e4a678ca1d89ade565f983c5e61b",
+    "normal": "15c4b37fe5009314a0485f978ee85784bcd2bd28c3bb591cfe9e82efd3fa5c8f",
     "lods": [
       "d2fbd5dd5e73c13696233eaa907def304a2b097157d239628d94761781080ed6",
       "c9fa0b62e8227742dbf20306e45ffaecdfec6af7a8fb81e9d16c3e02b87e1add",
@@ -127,11 +127,11 @@ describe( 'rock texture output goldens', () => {
       "ec9e00cb5403be7ccdd8d4cd8063ad0bb9b6dc6398513d88ff862cab776dc423",
       "6e13ce358f7105db6f0a0e703bbbdf96d159d5483335973bd0b20c52a8f70bf7"
     ],
-    "impostor": "9f2a1088022ecac7844536bd3e123341d9c75409e8378e42880d684c3bf87920"
+    "impostor": "86d5617ca83ad7d8051ddf9235573747f3ab922280c96f8504441933ab6d656f"
   },
   "rock-21-default": {
-    "albedo": "a54f922cdbea95297fe32331e41b9739c16fdaa187b0ffb08994d043a361ba37",
-    "normal": "4ea1b71b0d50565f972ea2234de4ae51450cb8ac8ac24e8f55fc1c8a2d9a1e0a",
+    "albedo": "9bdd19145a6e5bfde1e408a84a8e0cc550d4824075778d636ab06b92cd470f85",
+    "normal": "154a7350e8dd5138977bc1746547bb27a54bb2b45662fc7f287511bc6a16b95a",
     "lods": [
       "0f6b2e741adaef8f89222991913fb1e68faf0afaecf8e9b89bcfbc22b145f9d1",
       "e801a80d1cc7fafadc47e11ee7a77cbe151f6219df4e5c83d1d429c5c9056871",
@@ -139,11 +139,11 @@ describe( 'rock texture output goldens', () => {
       "7a8061adb287b1c54d3fd1717250c6c968becf09aa47218dbe94d8cbb369ef43",
       "2b11e62a7d582b962d3e6b1f719b453d1a1160531fd9d70d4ab5d5a78be7f9c5"
     ],
-    "impostor": "260c4e319476eb049d8729995d9b2cc05c43aaa8e7213bc4211e029b7c2eeea9"
+    "impostor": "08e882719a5c80f43a66460c5a129afc2e4f49f0fd3340a50811ff342f328ea5"
   },
   "rock-21-closed": {
-    "albedo": "3c9a49bab61b856e2317c57f2040b2561720aeb15e423b4c7275b7263b7dd09b",
-    "normal": "525a09e805af12ee21f9878a4d46cedd3fafe3d3f996bb274652cf29a0622741",
+    "albedo": "d67066bc0512f0c949d8be8aa324121ef6872575a96e884c0513114869412cb9",
+    "normal": "658a32b4471301410a9c247da03ac4352eab9b1e52164c0f48371bd065dc3b81",
     "lods": [
       "1c2b6ba96c0ad72003541c3da51cd9e31cc0a4a83bd32f2a36e16fd7bc5e7e36",
       "0de3402671b5ab837bb1273201798c6f1d04edf5ed92421c1434d01168bc66d5",
@@ -151,11 +151,11 @@ describe( 'rock texture output goldens', () => {
       "7b44fff7c6ba6b6cfe5fe7290dbcb45f246fdd699dcbe804b9c351363fb83bad",
       "3ae57ec27bef2f3cbb02ec05f01bf346908d2671c645224fd4a1b70dd37978ba"
     ],
-    "impostor": "cf6ea03c5ab5ac5c983bcfe318b1565c383d3eea11f71bd6f82969c6f57aeee8"
+    "impostor": "1831d1331603ace189df80755e8bebf98b33e0d7b135cc530fd1249240bb6921"
   },
   "rock-21-moss": {
-    "albedo": "f1213b7d5ad757597c77e4e5cdd020084b585bc8f837c697a9c8710f7636c35c",
-    "normal": "cb2b4b944dd87b0f16e369f9705ee8c47873a299b81a9f5168915a943782344d",
+    "albedo": "d44730caa6ff3a39ee6575fa2cbf7b0c992ff952f0860571f44d3bdf042c4b09",
+    "normal": "6dfca78b4b2b0cd19086129cf261d1e1c188b4ff4315a6a90b1b6ce1296099fd",
     "lods": [
       "0f6b2e741adaef8f89222991913fb1e68faf0afaecf8e9b89bcfbc22b145f9d1",
       "e801a80d1cc7fafadc47e11ee7a77cbe151f6219df4e5c83d1d429c5c9056871",
@@ -163,11 +163,11 @@ describe( 'rock texture output goldens', () => {
       "7a8061adb287b1c54d3fd1717250c6c968becf09aa47218dbe94d8cbb369ef43",
       "2b11e62a7d582b962d3e6b1f719b453d1a1160531fd9d70d4ab5d5a78be7f9c5"
     ],
-    "impostor": "ad7448f6dd7d527d84f9c6f553c4d1c5e62e6c257186eaff621b3dc20d573f26"
+    "impostor": "375906d97730fa7fcfeb454a9a2d6fa7033e79683cc783646157f17637a0aac7"
   },
   "rock-42-default": {
-    "albedo": "72e885a67ed08f69556b2d95303afd74cfaf58cc6d6d420be197df274066e997",
-    "normal": "a7885fba147a7c0089df9698644388ca8601af7248c38b416281efc7be4bf522",
+    "albedo": "7d25d3e3da35674aa4f2004c086928e5ce446741c407d09f3c53bb70233bcda0",
+    "normal": "a24c5dba8d62cec114cde647543d59339656d4e9cbe4895f42bc454c990ef839",
     "lods": [
       "60f0e2b8e38db2bc3da72ec09dd4bcf971e90dc75de634a5c66b03fa5637a82a",
       "86b09822f30319850d9aedaf23191952efb44f82a91533bcfadd37cf35625881",
@@ -175,11 +175,11 @@ describe( 'rock texture output goldens', () => {
       "19cb19126401b278eceb218047fedea4b612aea1d84ba99976c395e019c3ad6b",
       "92a840db4151c37e2e8a70acddc4360ea0dd87374d5ee1d18d42371b5e781bf9"
     ],
-    "impostor": "b54c69b5dc78548bfa7f63be4608b6cf444f7853f1654273bdaa5d69f7f0956a"
+    "impostor": "374379dea4b47a0e93ee056c9f4b26080ccf3694bdeef1d95ade7bcb68314d1e"
   },
   "rock-42-closed": {
-    "albedo": "da11f691fdb4bebfe02d7b2c73d0ea15c6dbef80379e7822b8d01d1d2dcf240d",
-    "normal": "0e85dceca7e760dbfe994ae9e185c0906a82ac09bcb6f41208eb31e16463fb1c",
+    "albedo": "21b5b959126138bb2225e8272ed1c805cec0bb3404eba2b2f78a6e42316cc7e5",
+    "normal": "935aa7e6ba8ec38f65521345ac397ba6e8c0920d72987a2bf738ab261d1f0148",
     "lods": [
       "f624adf65198366f84c1b0de537d8153660dc46469b2ac06ca2b0ace6e164e63",
       "611c5bae066a0d8ffb9025034f57e98ceb077489ddbf87456557786b14080282",
@@ -187,11 +187,11 @@ describe( 'rock texture output goldens', () => {
       "6f089759b819e3c664cd2268050da8664bcd84775ad6ff7207f3b32624493b8a",
       "a6d301832807cc8d547bb6f5ec420e141e4b43d2c2db277757da2226e4c66e43"
     ],
-    "impostor": "7069553fe6cdfd291d893193fc48afc70bedcf0257b2513a7e9a0056d48b9fcf"
+    "impostor": "04a519a5a5ded745e6dfa8fa08edaf0bdd0f947c0d7c383492344575fc9f5fd1"
   },
   "rock-42-moss": {
-    "albedo": "40b8510409d2382072c4aaed0669d8944aeacc090d8c4ebdfab79129ca87e7f2",
-    "normal": "2b65c9a337135d658e7460547d4df677599aaf532c3168437626c0f56db7ca29",
+    "albedo": "c49da5ad541358afafd41483a4d617d91d4cfb915fb2509634288431a2d57722",
+    "normal": "bb056d34799a240d9e20b3aeb80e37a9ca17748184a2e92ad9d832ca81054468",
     "lods": [
       "60f0e2b8e38db2bc3da72ec09dd4bcf971e90dc75de634a5c66b03fa5637a82a",
       "86b09822f30319850d9aedaf23191952efb44f82a91533bcfadd37cf35625881",
@@ -199,11 +199,11 @@ describe( 'rock texture output goldens', () => {
       "19cb19126401b278eceb218047fedea4b612aea1d84ba99976c395e019c3ad6b",
       "92a840db4151c37e2e8a70acddc4360ea0dd87374d5ee1d18d42371b5e781bf9"
     ],
-    "impostor": "68d6c26eeea00be7298073815222fff0122b85fda87b986da9cb2153212c8da1"
+    "impostor": "a9d2d33d115611036ea26957b168fea4e5eace79ef1c9763d44e0fd89b3d74cf"
   },
   "pebbles-1-default": {
-    "albedo": "80883d5a31b68957ea8a17853ca025ff7591949e92253d2d77b58a3d35cbef1d",
-    "normal": "1dd9bb08c056f10dabd998f2815a54233a6957080c2d5830abca95777f28aa3e",
+    "albedo": "a4720bf58f309223e30dd754f290fb71fe0575435589781427a8eedfdc80c852",
+    "normal": "1c1ddae14e6e17038010613de50f8b68d9962e9b930da7b66eb6dbdd7a3b21d6",
     "lods": [
       "77f1e0c31d1e63301b12ac6821a67e15b1f21a05e241d382d7c8547b91c254e2",
       "78697e3934ad1b4131617e926b185f68a17f6aed27b65a880cb6ac81554f9fc9",
@@ -211,7 +211,7 @@ describe( 'rock texture output goldens', () => {
       "ab16a854318c0c68b8c20b9304c7a3dea1b4b0bd9e625fd91e0c7aa44dc2bf74",
       "984c8a7e4f3b3c35bc43dad0cf504fda78b670b5916d8c3be08992ac465fbe30"
     ],
-    "impostor": "ae1c90ef01d03eb25ab110be4c049a4b426147ef8e05a75f68cc5a0e32e3d487"
+    "impostor": "80151830a1f20c912be073a27bdc0a4d620530f0e8e4cf0bc839723873602503"
   }
 };
 		const actual: Record<string, unknown> = {};
